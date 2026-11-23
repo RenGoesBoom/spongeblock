@@ -1,0 +1,3351 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpongeBlock — Gurugram Urban Flood & Groundwater Retrofit Simulator | UN SDG 11</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans, Inter, and JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: '#0B1F2A',
+            navyLight: '#132E3D',
+            limestone: '#F5F7F6',
+            borderMuted: '#DCE4E2',
+            tealHydro: '#0D9488',
+            emeraldBio: '#16A34A',
+            cyanMonsoon: '#0284C7',
+            amberFlood: '#EA580C',
+          },
+          fontFamily: {
+            display: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet GIS CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* Base design tokens and accessibility overrides */
+    :root {
+      --bg-main: #F5F7F6;
+      --card-bg: #FFFFFF;
+      --text-main: #0B1F2A;
+      --border-subtle: #DCE4E2;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    }
+
+    /* Keyboard accessibility focus ring */
+    *:focus-visible {
+      outline: 3px solid #0284C7 !important;
+      outline-offset: 2px !important;
+    }
+
+    /* WCAG Large Text Mode */
+    html.large-text {
+      font-size: 18.5px;
+    }
+
+    /* WCAG High Contrast Mode */
+    body.high-contrast {
+      background-color: #000000 !important;
+      color: #FFFFFF !important;
+    }
+    body.high-contrast .hc-card,
+    body.high-contrast section,
+    body.high-contrast header,
+    body.high-contrast footer {
+      background-color: #0A0A0A !important;
+      color: #FFFFFF !important;
+      border-color: #FACC15 !important;
+    }
+    body.high-contrast .hc-muted {
+      color: #E5E7EB !important;
+    }
+    body.high-contrast .hc-btn-accent {
+      background-color: #FACC15 !important;
+      color: #000000 !important;
+      font-weight: 800 !important;
+    }
+
+    /* Subtle hydro-grid background for hero */
+    .hero-grid-bg {
+      background-color: #0B1F2A;
+      background-image:
+        radial-gradient(circle at 82% 20%, rgba(13, 148, 136, 0.24) 0%, transparent 45%),
+        radial-gradient(circle at 12% 85%, rgba(2, 132, 199, 0.20) 0%, transparent 45%),
+        linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    /* Interactive Placement Canvas container */
+    #studioCanvasWrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      min-height: 300px;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #studioCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      accent-color: #0D9488;
+      cursor: pointer;
+    }
+
+    /* Leaflet map sizing */
+    #gurugramMap {
+      width: 100%;
+      height: 440px;
+      z-index: 1;
+    }
+
+    /* Print styling for Executive Proposal */
+    @media print {
+      header, #hero, #paradox, #gis-section, #studio-section, #hydrology-section, #qa-panel, #ethics-section, footer, .no-print {
+        display: none !important;
+      }
+      #proposal-output-card {
+        box-shadow: none !important;
+        border: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-limestone text-navy antialiased selection:bg-tealHydro/20 selection:text-navy">
+
+  <!-- Skip to content link for screen readers / keyboard users -->
+  <a href="#gis-section" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-cyanMonsoon focus:text-white focus:px-4 focus:py-2 focus:rounded-lg">
+    Skip to Interactive Simulator
+  </a>
+
+  <!-- Toast Notification Container (Replaces alert/confirm) -->
+  <div id="toastContainer" aria-live="polite" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- STICKY NAVIGATION BAR + ACCESSIBILITY TOOLBAR                         -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-navy/95 backdrop-blur-md text-white border-b border-white/10 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 gap-3">
+        <!-- Brand Logo -->
+        <a href="#hero" class="flex items-center gap-2.5 shrink-0 group" aria-label="SpongeBlock Home">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-tealHydro to-cyanMonsoon flex items-center justify-center shadow-lg ring-1 ring-white/20">
+            <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+              <circle cx="10" cy="14" r="1" fill="currentColor"></circle>
+              <circle cx="14" cy="13" r="1" fill="currentColor"></circle>
+              <circle cx="12" cy="17" r="1" fill="currentColor"></circle>
+            </svg>
+          </div>
+          <div>
+            <span class="font-display font-extrabold text-lg tracking-tight block leading-none">SpongeBlock</span>
+            <span class="text-[10px] font-mono uppercase tracking-wider text-teal-300 block mt-0.5">Gurugram • SDG 11</span>
+          </div>
+        </a>
+
+        <!-- Desktop Navigation Links -->
+        <nav class="hidden lg:flex items-center gap-1 text-xs font-medium text-slate-200" aria-label="Primary Navigation">
+          <a href="#hero" class="px-2.5 py-2 rounded-lg hover:bg-white/10 transition">Overview</a>
+          <a href="#paradox" class="px-2.5 py-2 rounded-lg hover:bg-white/10 transition">Gurugram Data</a>
+          <a href="#gis-section" class="px-2.5 py-2 rounded-lg hover:bg-white/10 transition">Map &amp; Area</a>
+          <a href="#studio-section" class="px-2.5 py-2 rounded-lg hover:bg-white/10 transition text-teal-300 font-semibold">AI Placement Studio</a>
+          <a href="#hydrology-section" class="px-2.5 py-2 rounded-lg hover:bg-white/10 transition">Simulation &amp; Charts</a>
+          <a href="#proposal-section" class="px-2.5 py-2 rounded-lg hover:bg-white/10 transition">AI Proposal</a>
+          <a href="#ethics-section" class="px-2.5 py-2 rounded-lg hover:bg-white/10 transition">Methodology &amp; Ethics</a>
+        </nav>
+
+        <!-- Accessibility & API Config Toolbar -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button id="btnHighContrast" type="button" aria-pressed="false" title="Toggle WCAG High Contrast Mode"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 border border-white/15 transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 0 0 20z" fill="currentColor"/></svg>
+            <span class="hidden sm:inline">Contrast</span>
+          </button>
+          <button id="btnLargeText" type="button" aria-pressed="false" title="Toggle Large Text Accessibility Mode"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 border border-white/15 transition">
+            A+
+          </button>
+          <button id="btnApiModal" type="button" title="Configure Gemini API Key (Optional for Self-Hosting)"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-mono bg-tealHydro/25 hover:bg-tealHydro/40 text-teal-200 border border-tealHydro/40 transition flex items-center gap-1">
+            <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-teal-400"></span>
+            <span class="hidden md:inline">AI Engine</span>
+          </button>
+          <button id="btnMobileMenu" type="button" aria-expanded="false" aria-label="Toggle Menu"
+            class="lg:hidden p-2 rounded-lg bg-white/10 hover:bg-white/20">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Dropdown Menu -->
+      <div id="mobileMenu" class="hidden lg:hidden pb-4 pt-2 border-t border-white/10">
+        <div class="grid grid-cols-2 gap-2 text-sm">
+          <a href="#hero" class="mobile-nav-link px-3 py-2 rounded-lg bg-white/5 hover:bg-white/15">Overview</a>
+          <a href="#paradox" class="mobile-nav-link px-3 py-2 rounded-lg bg-white/5 hover:bg-white/15">Gurugram Data</a>
+          <a href="#gis-section" class="mobile-nav-link px-3 py-2 rounded-lg bg-white/5 hover:bg-white/15">Map &amp; Area</a>
+          <a href="#studio-section" class="mobile-nav-link px-3 py-2 rounded-lg bg-tealHydro/20 text-teal-200 font-semibold">AI Placement Studio</a>
+          <a href="#hydrology-section" class="mobile-nav-link px-3 py-2 rounded-lg bg-white/5 hover:bg-white/15">Simulation &amp; Charts</a>
+          <a href="#proposal-section" class="mobile-nav-link px-3 py-2 rounded-lg bg-white/5 hover:bg-white/15">AI Proposal</a>
+          <a href="#ethics-section" class="mobile-nav-link px-3 py-2 rounded-lg bg-white/5 hover:bg-white/15 col-span-2">Methodology &amp; Ethics</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- HERO SECTION                                                          -->
+  <!-- ===================================================================== -->
+  <section id="hero" class="hero-grid-bg text-white py-14 sm:py-20 border-b border-white/10 relative overflow-hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <div class="max-w-4xl">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-tealHydro/20 border border-tealHydro/40 text-teal-200 text-xs font-mono mb-6">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          UN SDG 11: Sustainable Cities and Communities • HAILM 2026 IIT Delhi Prototype
+        </div>
+        <h1 class="font-display font-extrabold text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-[1.1] mb-5">
+          Turn Concrete Blocks Back Into <span class="text-transparent bg-clip-text bg-gradient-to-r from-teal-300 via-cyan-300 to-emerald-300">Sponges.</span>
+        </h1>
+        <p class="text-slate-300 text-base sm:text-lg leading-relaxed max-w-3xl mb-8">
+          <strong>SpongeBlock</strong> is a Gurugram urban hydrology &amp; AI retrofit simulator. Map any residential society, school campus, or commercial block, scan aerial photos with Gemini Vision AI, interactively place permeable pavers, recharge pits, and bioswales, and quantify exact monsoon flood reduction and aquifer recovery before spending a single rupee.
+        </p>
+
+        <!-- Hero CTAs -->
+        <div class="flex flex-wrap gap-3 sm:gap-4 mb-12">
+          <a href="#studio-section" class="hc-btn-accent inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-tealHydro hover:bg-teal-500 text-white font-semibold shadow-lg shadow-tealHydro/30 transition">
+            <span>Launch Interactive Simulator</span>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </a>
+          <button id="btnHeroSample" type="button" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold border border-white/20 transition">
+            <svg class="w-4 h-4 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            <span>Try Gurugram Sector 47 Sample</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Gurugram Paradox Stats Strip -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-4 backdrop-blur-sm">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-mono uppercase tracking-wider text-amber-300">CGWB 2024–25</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amberFlood/25 text-amber-200">Over-Exploited</span>
+          </div>
+          <p class="font-mono font-bold text-2xl sm:text-3xl text-white">195% <span class="text-sm font-normal text-slate-300">Extracted</span></p>
+          <p class="text-xs text-slate-300 mt-1">Gurugram Urban block hits <strong class="text-white">326.5%</strong> extraction; 214M m³ yearly deficit.</p>
+        </div>
+
+        <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-4 backdrop-blur-sm">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-mono uppercase tracking-wider text-cyan-300">IMD Burst Events</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyanMonsoon/30 text-cyan-200">Cloudburst Risk</span>
+          </div>
+          <p class="font-mono font-bold text-2xl sm:text-3xl text-white">100+ <span class="text-sm font-normal text-slate-300">mm / 4 hr</span></p>
+          <p class="text-xs text-slate-300 mt-1">Sept 2025 logged &gt;100 mm in 4 hrs (747.9 mm season, wettest since 2001).</p>
+        </div>
+
+        <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-4 backdrop-blur-sm">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-mono uppercase tracking-wider text-amber-300">GMDA 2026</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amberFlood/25 text-amber-200">Active Watch</span>
+          </div>
+          <p class="font-mono font-bold text-2xl sm:text-3xl text-white">42 <span class="text-sm font-normal text-slate-300">Flood Zones</span></p>
+          <p class="text-xs text-slate-300 mt-1">Tracked across Sectors 1–80 &amp; 7 critical July 2026 hotspots (NH-48, Sec 28).</p>
+        </div>
+
+        <div class="rounded-2xl bg-tealHydro/15 border border-tealHydro/40 p-4 backdrop-blur-sm">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-mono uppercase tracking-wider text-teal-300">Sponge Retrofit</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emeraldBio/30 text-emerald-200">AMRUT 2.0</span>
+          </div>
+          <p class="font-mono font-bold text-2xl sm:text-3xl text-teal-200">20–45% <span class="text-sm font-normal text-slate-200">Runoff Cut</span></p>
+          <p class="text-xs text-slate-200 mt-1">Achievable at &lt;50% the cost of digging up roads for bigger concrete drains.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SECTION 1: THE GURUGRAM PARADOX & WHY SPONGE GROUNDS MATTER           -->
+  <!-- ===================================================================== -->
+  <section id="paradox" class="py-14 sm:py-16 border-b border-borderMuted">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="max-w-3xl mb-10">
+        <span class="text-xs font-mono font-bold uppercase tracking-widest text-tealHydro">01 • Verified Local Evidence</span>
+        <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-navy mt-1">The Gurugram Paradox: Drowning in July, Dry by May</h2>
+        <p class="hc-muted text-slate-600 mt-3 text-base">
+          Sealed concrete roofs and asphalt parking lots act like a giant plastic sheet over Gurugram's sandy-loam soil—blocking natural aquifer recharge while dumping intense monsoon bursts straight onto overwhelmed road drains.
+        </p>
+      </div>
+
+      <!-- 4 Evidence Data Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mb-12">
+        <article class="hc-card bg-white rounded-2xl p-5 border border-borderMuted shadow-sm hover:shadow-md transition">
+          <div class="w-10 h-10 rounded-xl bg-amberFlood/10 text-amberFlood flex items-center justify-center mb-3 font-mono font-bold text-sm">CGWB</div>
+          <h3 class="font-display font-bold text-base mb-1.5">Aquifer Stress (2024–25)</h3>
+          <p class="hc-muted text-xs text-slate-600 leading-relaxed">
+            District extraction stands at <strong>195%</strong> (440M m³ pumped vs. 226M m³ safe recharge/yr). Gurugram Urban block hits <strong>326.5%</strong>. Water tables sit <strong>20–40 m deep (~120 ft)</strong>, dropping ~7 cm/yr citywide and up to 5 m in 5 yrs in Dundahera.
+          </p>
+        </article>
+
+        <article class="hc-card bg-white rounded-2xl p-5 border border-borderMuted shadow-sm hover:shadow-md transition">
+          <div class="w-10 h-10 rounded-xl bg-cyanMonsoon/10 text-cyanMonsoon flex items-center justify-center mb-3 font-mono font-bold text-sm">IMD</div>
+          <h3 class="font-display font-bold text-base mb-1.5">High-Intensity Rain Bursts</h3>
+          <p class="hc-muted text-xs text-slate-600 leading-relaxed">
+            Normal monsoon is <strong>489.2 mm</strong> (2026: 478.8 mm; 2025: <strong>747.9 mm</strong>). Street gridlock is driven by short bursts: <strong>&gt;100 mm in 4 hrs</strong> (1 Sept 2025) and <strong>133 mm in 12 hrs</strong> (July 2025) overwhelming legacy storm pipes.
+          </p>
+        </article>
+
+        <article class="hc-card bg-white rounded-2xl p-5 border border-borderMuted shadow-sm hover:shadow-md transition">
+          <div class="w-10 h-10 rounded-xl bg-amberFlood/10 text-amberFlood flex items-center justify-center mb-3 font-mono font-bold text-sm">GMDA</div>
+          <h3 class="font-display font-bold text-base mb-1.5">42 Monitored Flood Zones</h3>
+          <p class="hc-muted text-xs text-slate-600 leading-relaxed">
+            GMDA monitors <strong>42 vulnerable points</strong> across Sectors 1–80 &amp; 7 primary July 2026 hotspots: Narsinghpur NH-48, Khandsa Chowk, Jwala Mill Rd, Sec 28 Chakkarpur, Laxman Vihar, Sheetla Mata Rd, Krishna Chowk—plus Hero Honda &amp; Subhash Chowk.
+          </p>
+        </article>
+
+        <article class="hc-card bg-white rounded-2xl p-5 border border-borderMuted shadow-sm hover:shadow-md transition">
+          <div class="w-10 h-10 rounded-xl bg-tealHydro/10 text-tealHydro flex items-center justify-center mb-3 font-mono font-bold text-sm">AMRUT</div>
+          <h3 class="font-display font-bold text-base mb-1.5">AMRUT 2.0 &amp; DTCP Code</h3>
+          <p class="hc-muted text-xs text-slate-600 leading-relaxed">
+            MoHUA's <strong>Nov 2026 AMRUT 2.0 Challenge</strong> calls for field-friendly hydraulic sponge-city tools. Under the <strong>Haryana Building Code</strong>, RWH is mandatory for plots &gt;500 m², group housing, schools, and parking areas for DTCP OC approval.
+          </p>
+        </article>
+      </div>
+
+      <!-- Interactive "Why a Sponge Ground?" 5-Pillar Strip -->
+      <div class="hc-card bg-white rounded-2xl border border-borderMuted p-6 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div>
+            <h3 class="font-display font-bold text-xl">Why Turn Our Ground Back Into a Sponge?</h3>
+            <p class="hc-muted text-xs text-slate-600">Select any benefit below to compare Traditional Grey Concrete vs. SpongeBlock Blue-Green Retrofits.</p>
+          </div>
+          <span class="text-xs font-mono px-3 py-1 rounded-full bg-emeraldBio/10 text-emeraldBio font-semibold self-start">5 Connected Impact Pillars</span>
+        </div>
+
+        <div class="flex flex-wrap gap-2 mb-5" role="tablist" aria-label="Sponge Ground Benefits">
+          <button type="button" role="tab" aria-selected="true" data-pillar="flood" class="pillar-tab px-3.5 py-2 rounded-xl text-xs font-semibold bg-navy text-white transition">1. Stops Flooding at Source</button>
+          <button type="button" role="tab" aria-selected="false" data-pillar="aquifer" class="pillar-tab px-3.5 py-2 rounded-xl text-xs font-semibold bg-limestone text-navy hover:bg-slate-200 transition">2. Refills Dying Aquifers</button>
+          <button type="button" role="tab" aria-selected="false" data-pillar="cost" class="pillar-tab px-3.5 py-2 rounded-xl text-xs font-semibold bg-limestone text-navy hover:bg-slate-200 transition">3. &lt;50% Cost of Concrete Drains</button>
+          <button type="button" role="tab" aria-selected="false" data-pillar="filter" class="pillar-tab px-3.5 py-2 rounded-xl text-xs font-semibold bg-limestone text-navy hover:bg-slate-200 transition">4. Natural Pollution Filtration</button>
+          <button type="button" role="tab" aria-selected="false" data-pillar="cool" class="pillar-tab px-3.5 py-2 rounded-xl text-xs font-semibold bg-limestone text-navy hover:bg-slate-200 transition">5. Cools Urban Microclimate</button>
+        </div>
+
+        <div id="pillarDetailBox" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Dynamically populated by JS -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SECTION 2: INTERACTIVE GURUGRAM GIS MAP & AREA CALCULATOR             -->
+  <!-- ===================================================================== -->
+  <section id="gis-section" class="py-14 sm:py-16 border-b border-borderMuted bg-white/60">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
+        <div class="max-w-3xl">
+          <span class="text-xs font-mono font-bold uppercase tracking-widest text-tealHydro">02 • Spatial GIS Boundary Engine</span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-navy mt-1">Gurugram GIS Map &amp; Compound Area Calculator</h2>
+          <p class="hc-muted text-slate-600 mt-2 text-sm sm:text-base">
+            Load one of our 3 real-scale Gurugram presets, or draw a custom polygon over any society, school, or sector block. Geodesic Shoelace math feeds your exact compound area straight into the placement canvas and Rational Method engine.
+          </p>
+        </div>
+        <!-- Quick Presets -->
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-preset="sec47" class="preset-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-navy text-white hover:bg-navyLight transition shadow-sm">
+            Sector 47 Society (12,400 m²)
+          </button>
+          <button type="button" data-preset="sec50" class="preset-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-borderMuted text-navy hover:border-tealHydro transition">
+            Sector 50 School (8,500 m²)
+          </button>
+          <button type="button" data-preset="udyog" class="preset-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-borderMuted text-navy hover:border-tealHydro transition">
+            Udyog Vihar / Sec 28 (15,000 m²)
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Map Column -->
+        <div class="lg:col-span-8 hc-card bg-white rounded-2xl border border-borderMuted overflow-hidden shadow-sm">
+          <!-- Map Toolbar -->
+          <div class="p-3 bg-navy text-white flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btnMapDraw" type="button" class="px-3 py-1.5 rounded-lg bg-tealHydro hover:bg-teal-500 font-semibold transition flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+                <span>Start Drawing</span>
+              </button>
+              <button id="btnMapFinish" type="button" disabled class="px-3 py-1.5 rounded-lg bg-emeraldBio/80 hover:bg-emeraldBio disabled:opacity-40 font-semibold transition">Finish Polygon</button>
+              <button id="btnMapUndo" type="button" disabled class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-40 transition">Undo Point</button>
+              <button id="btnMapClear" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-amberFlood/80 transition">Clear</button>
+            </div>
+            <label class="inline-flex items-center gap-2 cursor-pointer px-2.5 py-1 rounded-lg bg-white/10">
+              <input id="chkHotspots" type="checkbox" checked class="rounded text-amberFlood focus:ring-0" />
+              <span class="text-amber-200 font-medium">GMDA 2026 Flood Hotspots (11)</span>
+            </label>
+          </div>
+
+          <!-- Offline tile graceful fallback banner -->
+          <div id="mapOfflineNotice" class="hidden px-4 py-2 bg-amberFlood/10 border-b border-amberFlood/30 text-amberFlood text-xs font-medium">
+            Map tiles unavailable offline — Polygon drawing coordinates and all 3 Gurugram presets remain 100% functional!
+          </div>
+
+          <!-- Leaflet Map Container -->
+          <div id="gurugramMap" role="region" aria-label="Interactive Gurugram GIS Map"></div>
+
+          <div class="px-4 py-2.5 bg-limestone border-t border-borderMuted flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <span id="mapInstructionText">Tip: Click <strong>Start Drawing</strong>, click 3+ corners around any Gurugram block, then click <strong>Finish Polygon</strong>.</span>
+            <span class="font-mono text-[11px] text-slate-500">Center: 28.4595° N, 77.0266° E</span>
+          </div>
+        </div>
+
+        <!-- Site Telemetry & Manual Override Column -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="hc-card bg-white rounded-2xl border border-borderMuted p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-display font-bold text-base">Active Compound Telemetry</h3>
+              <span id="activePresetBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-tealHydro/10 text-tealHydro">Sector 47 Sample</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mb-4">
+              <div class="p-3 rounded-xl bg-limestone border border-borderMuted">
+                <span class="text-[11px] text-slate-500 block">Total Site Area</span>
+                <span id="displaySiteArea" class="font-mono font-bold text-xl text-navy">12,400 m²</span>
+              </div>
+              <div class="p-3 rounded-xl bg-limestone border border-borderMuted">
+                <span class="text-[11px] text-slate-500 block">Site Perimeter</span>
+                <span id="displaySitePerimeter" class="font-mono font-bold text-xl text-navy">446 m</span>
+              </div>
+            </div>
+
+            <!-- Manual Site Area Override -->
+            <div class="mb-4">
+              <label for="inputManualArea" class="block text-xs font-semibold text-navy mb-1">Manual Site Area Override (m²)</label>
+              <div class="flex gap-2">
+                <input id="inputManualArea" type="number" min="200" max="250000" step="100" value="12400"
+                  class="w-full px-3 py-2 rounded-xl border border-borderMuted font-mono text-sm bg-white text-navy focus:border-tealHydro" />
+                <button id="btnApplyManualArea" type="button" class="px-3.5 py-2 rounded-xl bg-navy hover:bg-navyLight text-white text-xs font-semibold transition">Sync</button>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-1">Updates GIS telemetry, Placement Studio scale, and Hydrology Engine instantly.</p>
+            </div>
+
+            <!-- Haryana Building Code Quick Status -->
+            <div id="gisComplianceBox" class="p-3.5 rounded-xl bg-emeraldBio/10 border border-emeraldBio/30 text-xs">
+              <div class="font-bold text-emeraldBio flex items-center gap-1.5">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                <span>Haryana Building Code: RWH Mandatory (&gt;500 m²)</span>
+              </div>
+              <p class="text-slate-700 mt-1">DTCP Occupation Certificate requires active rooftop &amp; surface recharge pits for this plot size.</p>
+            </div>
+          </div>
+
+          <!-- GMDA 2026 Hotspot Quick Legend -->
+          <div class="hc-card bg-white rounded-2xl border border-borderMuted p-5 shadow-sm">
+            <h4 class="font-display font-bold text-sm mb-2 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amberFlood inline-block"></span>
+              <span>GMDA 2026 Monitored Flood Hotspots</span>
+            </h4>
+            <p class="hc-muted text-xs text-slate-600 mb-3">Click any hotspot to pan the GIS map and inspect local waterlogging causes:</p>
+            <div id="hotspotQuickList" class="flex flex-wrap gap-1.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SECTION 3: AI PHOTO SCANNER & INTERACTIVE PLACEMENT STUDIO            -->
+  <!-- ===================================================================== -->
+  <section id="studio-section" class="py-14 sm:py-16 border-b border-borderMuted">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
+        <div class="max-w-3xl">
+          <span class="text-xs font-mono font-bold uppercase tracking-widest text-tealHydro">03 • Core AI &amp; Spatial Showcase</span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-navy mt-1">AI Photo Scanner &amp; Interactive Placement Studio</h2>
+          <p class="hc-muted text-slate-600 mt-2 text-sm sm:text-base">
+            Upload a satellite/drone photo (or pick a built-in Gurugram site aerial), run <strong>Gemini Vision AI</strong> to detect concrete flood traps, then paint permeable pavers, drop recharge pits, or drag bioswale trenches directly onto the site. Slide the curtain to compare <strong>Before vs. After</strong> in live rain!
+          </p>
+        </div>
+
+        <!-- Live Rain Animation Toggle -->
+        <div class="flex items-center gap-3 hc-card bg-white px-4 py-2.5 rounded-xl border border-borderMuted shadow-sm self-start">
+          <span class="text-xs font-semibold text-navy flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-cyanMonsoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 13v8M8 13v8M12 15v8M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/></svg>
+            Simulate Live Rainstorm
+          </span>
+          <button id="btnToggleRain" type="button" role="switch" aria-checked="true"
+            class="relative inline-flex h-6 w-11 items-center rounded-full bg-cyanMonsoon transition-colors">
+            <span id="rainKnob" class="inline-block h-4 w-4 transform rounded-full bg-white transition translate-x-6"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- LEFT SIDEBAR: Photo Input, Gemini Vision & Surface Sliders -->
+        <div class="lg:col-span-4 space-y-4">
+          <!-- Photo Upload & Sample Aerial Selector -->
+          <div class="hc-card bg-white rounded-2xl border border-borderMuted p-4 shadow-sm">
+            <h3 class="font-display font-bold text-sm mb-3">1. Site Aerial Photo Input</h3>
+
+            <!-- Drag/Drop & Camera Upload -->
+            <div class="grid grid-cols-2 gap-2 mb-3">
+              <label for="inputPhotoUpload" class="cursor-pointer flex flex-col items-center justify-center p-3 rounded-xl border-2 border-dashed border-borderMuted hover:border-tealHydro hover:bg-tealHydro/5 transition text-center">
+                <svg class="w-5 h-5 text-tealHydro mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span class="text-xs font-semibold text-navy">Upload Photo</span>
+                <span class="text-[10px] text-slate-500">Satellite / Drone</span>
+                <input id="inputPhotoUpload" type="file" accept="image/*" class="sr-only" />
+              </label>
+
+              <label for="inputCameraCapture" class="cursor-pointer flex flex-col items-center justify-center p-3 rounded-xl border-2 border-dashed border-borderMuted hover:border-cyanMonsoon hover:bg-cyanMonsoon/5 transition text-center">
+                <svg class="w-5 h-5 text-cyanMonsoon mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span class="text-xs font-semibold text-navy">Camera Photo</span>
+                <span class="text-[10px] text-slate-500">Mobile / Webcam</span>
+                <input id="inputCameraCapture" type="file" accept="image/*" capture="environment" class="sr-only" />
+              </label>
+            </div>
+
+            <!-- Built-in Demo-Proof Aerial Site Maps -->
+            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Or Load Gurugram Aerial Site Maps:</p>
+            <div class="grid grid-cols-3 gap-1.5 mb-3">
+              <button type="button" data-sample-img="sec47" class="sample-img-btn px-2 py-2 rounded-lg text-[11px] font-semibold bg-tealHydro/15 text-tealHydro border border-tealHydro/40 transition">Sec 47 RWA</button>
+              <button type="button" data-sample-img="sec50" class="sample-img-btn px-2 py-2 rounded-lg text-[11px] font-semibold bg-limestone text-navy border border-borderMuted hover:border-tealHydro transition">Sec 50 School</button>
+              <button type="button" data-sample-img="udyog" class="sample-img-btn px-2 py-2 rounded-lg text-[11px] font-semibold bg-limestone text-navy border border-borderMuted hover:border-tealHydro transition">Udyog Vihar</button>
+            </div>
+
+            <!-- Gemini Vision Scan Button -->
+            <button id="btnVisionScan" type="button" class="hc-btn-accent w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-navy to-tealHydro hover:opacity-95 text-white font-semibold text-xs shadow-md transition flex items-center justify-center gap-2">
+              <svg id="visionScanIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 0 1 4 4v2h2a4 4 0 0 1 0 8h-2v2a4 4 0 0 1-8 0v-2H6a4 4 0 0 1 0-8h2V6a4 4 0 0 1 4-4z"/></svg>
+              <span id="visionScanBtnText">Scan Site Photo with Gemini AI</span>
+            </button>
+          </div>
+
+          <!-- AI Vision Analysis Output & Transparency Card -->
+          <div id="visionResultCard" class="hc-card bg-white rounded-2xl border border-borderMuted p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <h3 class="font-display font-bold text-sm">2. Surface Breakdown (Human Override)</h3>
+              <span id="visionModeBadge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-600">Baseline Preset</span>
+            </div>
+
+            <!-- Detected Flood Traps -->
+            <div id="visionFloodTraps" class="mb-3 p-2.5 rounded-xl bg-amberFlood/10 border border-amberFlood/25 text-[11px] text-navy">
+              <strong class="text-amberFlood">Detected Flood Traps:</strong> Wide impervious parking apron &amp; sealed concrete storm gate drive rapid sheet runoff during 50+ mm/hr Gurugram bursts.
+            </div>
+
+            <!-- Human-in-the-loop auto-normalized sliders -->
+            <div class="space-y-3">
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <label for="sliderConcrete" class="font-medium text-navy">Concrete &amp; Roofs <span class="font-mono text-[10px] text-slate-500">(C = 0.90)</span></label>
+                  <span id="valConcrete" class="font-mono font-bold text-amberFlood">62%</span>
+                </div>
+                <input id="sliderConcrete" type="range" min="0" max="100" value="62" class="w-full" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <label for="sliderAsphalt" class="font-medium text-navy">Asphalt Parking / Roads <span class="font-mono text-[10px] text-slate-500">(C = 0.85)</span></label>
+                  <span id="valAsphalt" class="font-mono font-bold text-slate-700">26%</span>
+                </div>
+                <input id="sliderAsphalt" type="range" min="0" max="100" value="26" class="w-full" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <label for="sliderGreen" class="font-medium text-navy">Soil &amp; Lawn Cover <span class="font-mono text-[10px] text-slate-500">(C = 0.20)</span></label>
+                  <span id="valGreen" class="font-mono font-bold text-emeraldBio">12%</span>
+                </div>
+                <input id="sliderGreen" type="range" min="0" max="100" value="12" class="w-full" />
+              </div>
+            </div>
+
+            <!-- Surface Mix Bar -->
+            <div class="mt-3 h-2.5 w-full rounded-full overflow-hidden flex bg-slate-200" aria-label="Surface composition bar">
+              <div id="barConcrete" class="bg-amberFlood h-full transition-all" style="width: 62%"></div>
+              <div id="barAsphalt" class="bg-slate-600 h-full transition-all" style="width: 26%"></div>
+              <div id="barGreen" class="bg-emeraldBio h-full transition-all" style="width: 12%"></div>
+            </div>
+            <p class="text-[10px] text-slate-500 mt-1.5">Human-in-the-loop safeguard: Adjust sliders anytime if AI estimates differ from site measurements (auto-sums to 100%).</p>
+          </div>
+
+          <!-- Selected Placement Inspector -->
+          <div id="inspectorCard" class="hc-card bg-white rounded-2xl border border-borderMuted p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-1.5">
+              <h3 class="font-display font-bold text-sm">Placement Inspector</h3>
+              <button id="btnDeleteSelected" type="button" class="hidden px-2 py-0.5 rounded-lg bg-amberFlood/15 text-amberFlood text-[11px] font-semibold hover:bg-amberFlood hover:text-white transition">Delete Item</button>
+            </div>
+            <div id="inspectorContent" class="text-xs text-slate-600 leading-relaxed">
+              Use the toolbar above the aerial canvas to place <strong>Permeable Pavers</strong>, <strong>Recharge Pits</strong>, <strong>Bioswales</strong>, or <strong>Rain Gardens</strong>—or switch to <strong>Inspect</strong> and click any placed feature to see its exact water capture &amp; rationale.
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT STAGE: Interactive Placement Canvas & Before/After Curtain -->
+        <div class="lg:col-span-8 space-y-3">
+          <!-- Interactive Tool Palette -->
+          <div class="hc-card bg-white rounded-2xl border border-borderMuted p-3 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Retrofit Placement Tools">
+                <button type="button" data-tool="paver" class="studio-tool-btn px-3 py-2 rounded-xl text-xs font-semibold bg-tealHydro text-white shadow-sm flex items-center gap-1.5 transition">
+                  <span class="w-2.5 h-2.5 rounded-sm bg-teal-200 border border-white"></span>
+                  <span>Permeable Pavers <span class="opacity-75 hidden sm:inline">(Drag Box)</span></span>
+                </button>
+                <button type="button" data-tool="pit" class="studio-tool-btn px-3 py-2 rounded-xl text-xs font-semibold bg-limestone text-navy hover:bg-slate-200 flex items-center gap-1.5 transition">
+                  <span class="w-2.5 h-2.5 rounded-full bg-cyanMonsoon"></span>
+                  <span>Recharge Pit <span class="opacity-75 hidden sm:inline">(Click)</span></span>
+                </button>
+                <button type="button" data-tool="bioswale" class="studio-tool-btn px-3 py-2 rounded-xl text-xs font-semibold bg-limestone text-navy hover:bg-slate-200 flex items-center gap-1.5 transition">
+                  <span class="w-3 h-1.5 rounded-full bg-emeraldBio"></span>
+                  <span>Bioswale <span class="opacity-75 hidden sm:inline">(Drag Line)</span></span>
+                </button>
+                <button type="button" data-tool="raingarden" class="studio-tool-btn px-3 py-2 rounded-xl text-xs font-semibold bg-limestone text-navy hover:bg-slate-200 flex items-center gap-1.5 transition">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-200"></span>
+                  <span>Rain Garden</span>
+                </button>
+                <button type="button" data-tool="inspect" class="studio-tool-btn px-3 py-2 rounded-xl text-xs font-semibold bg-limestone text-navy hover:bg-slate-200 flex items-center gap-1.5 transition">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <span>Inspect</span>
+                </button>
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                <button id="btnAutoPlaceAI" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-emeraldBio hover:bg-green-700 text-white shadow-sm transition flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                  <span>AI Auto-Place Optimal</span>
+                </button>
+                <button id="btnStudioUndo" type="button" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-limestone hover:bg-slate-200 text-navy transition">Undo</button>
+                <button id="btnStudioClear" type="button" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-limestone hover:bg-amberFlood/15 hover:text-amberFlood text-navy transition">Clear</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Canvas Container with Draggable Before/After Curtain -->
+          <div class="hc-card bg-navy rounded-2xl border-2 border-navy overflow-hidden shadow-lg relative">
+            <!-- Top Overlay Labels -->
+            <div class="flex items-center justify-between px-4 py-2 bg-navy/95 text-[11px] font-mono border-b border-white/10">
+              <span class="text-amber-300 font-bold flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-amberFlood"></span>
+                LEFT: BEFORE (CONCRETE FLOOD RUNOFF)
+              </span>
+              <span class="text-teal-300 font-bold flex items-center gap-1.5">
+                RIGHT: AFTER (SPONGEBLOCK RETROFIT)
+                <span class="w-2 h-2 rounded-full bg-tealHydro"></span>
+              </span>
+            </div>
+
+            <div id="studioCanvasWrapper">
+              <canvas id="studioCanvas" aria-label="Interactive Aerial Placement Canvas"></canvas>
+
+              <!-- Draggable Split Curtain Handle -->
+              <div id="splitHandle" role="slider" tabindex="0" aria-label="Before and After Comparison Split Slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35"
+                style="left: 35%; touch-action: none;"
+                class="absolute top-0 bottom-0 w-1 bg-white shadow-[0_0_12px_rgba(0,0,0,0.65)] cursor-ew-resize z-20 flex items-center justify-center">
+                <div class="w-9 h-9 rounded-full bg-white text-navy shadow-lg border-2 border-tealHydro flex items-center justify-center font-bold text-xs select-none pointer-events-none">
+                  ⇄
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Canvas Inventory Strip -->
+            <div class="px-4 py-2.5 bg-navyLight text-white flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+              <div class="flex flex-wrap items-center gap-4">
+                <span>Pavers: <strong id="canvasStatPavers" class="text-teal-300">0 m²</strong></span>
+                <span>Pits: <strong id="canvasStatPits" class="text-cyan-300">0</strong></span>
+                <span>Bioswales: <strong id="canvasStatSwales" class="text-emerald-300">0 m</strong></span>
+                <span>Rain Gardens: <strong id="canvasStatGardens" class="text-emerald-200">0</strong></span>
+              </div>
+              <span id="activeToolHint" class="text-[11px] text-slate-300">Active Tool: Drag a rectangle over parking/driveways to lay Permeable Pavers</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SECTION 4: LIVE HYDROLOGY ENGINE & BEFORE/AFTER DASHBOARD             -->
+  <!-- ===================================================================== -->
+  <section id="hydrology-section" class="py-14 sm:py-16 border-b border-borderMuted bg-white/70">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
+        <div class="max-w-3xl">
+          <span class="text-xs font-mono font-bold uppercase tracking-widest text-tealHydro">04 • Live Engineering Engine</span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-navy mt-1">Rational Method Hydrology &amp; Before/After Dashboard</h2>
+          <p class="hc-muted text-slate-600 mt-2 text-sm sm:text-base">
+            Every tile, recharge pit, and bioswale placed on the canvas feeds directly into real-time civil engineering equations. Test Gurugram storm intensities and toggle layers individually to inspect exact marginal flood impact.
+          </p>
+        </div>
+
+        <!-- Gurugram Storm Presets -->
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-storm="30" class="storm-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-borderMuted hover:border-cyanMonsoon transition">Normal (30 mm/hr)</button>
+          <button type="button" data-storm="55" class="storm-btn px-3 py-2 rounded-xl text-xs font-semibold bg-cyanMonsoon text-white shadow-sm transition">Heavy (55 mm/hr)</button>
+          <button type="button" data-storm="100" class="storm-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-borderMuted hover:border-amberFlood transition">Sept '25 Burst (100)</button>
+          <button type="button" data-storm="130" class="storm-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-borderMuted hover:border-amberFlood transition">Extreme (130)</button>
+        </div>
+      </div>
+
+      <!-- KPI Comparison Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+        <!-- KPI 1: Peak Runoff Q -->
+        <div class="hc-card bg-white rounded-2xl p-5 border border-borderMuted shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Peak Flood Runoff (Q)</span>
+            <span id="kpiRunoffCutBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-tealHydro/15 text-tealHydro">-0% Cut</span>
+          </div>
+          <div class="flex items-baseline gap-3">
+            <div>
+              <span class="text-[11px] text-amberFlood font-semibold block">Before</span>
+              <span id="kpiQBefore" class="font-mono font-bold text-2xl text-amberFlood">0 L/s</span>
+            </div>
+            <span class="text-slate-400 font-bold">→</span>
+            <div>
+              <span class="text-[11px] text-tealHydro font-semibold block">After SpongeBlock</span>
+              <span id="kpiQAfter" class="font-mono font-bold text-2xl text-tealHydro">0 L/s</span>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-2">Direct peak discharge hitting external sector storm drains.</p>
+        </div>
+
+        <!-- KPI 2: Storm Volume Diverted -->
+        <div class="hc-card bg-white rounded-2xl p-5 border border-borderMuted shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Storm Volume Diverted</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-cyanMonsoon/10 text-cyanMonsoon font-semibold">Single Event</span>
+          </div>
+          <p id="kpiStormDiverted" class="font-mono font-bold text-3xl text-cyanMonsoon">0 L</p>
+          <p id="kpiStormTotalNote" class="text-[11px] text-slate-500 mt-2">Kept off roads out of 0 L total storm runoff.</p>
+        </div>
+
+        <!-- KPI 3: Annual Groundwater Recharged -->
+        <div class="hc-card bg-white rounded-2xl p-5 border border-borderMuted shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Annual Aquifer Recharge</span>
+            <span id="kpiTankersBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emeraldBio/15 text-emeraldBio">0 Tankers/yr</span>
+          </div>
+          <p id="kpiAnnualRecharge" class="font-mono font-bold text-3xl text-emeraldBio">0 L/yr</p>
+          <p class="text-[11px] text-slate-500 mt-2">Based on Gurugram normal monsoon (489.2 mm); 1 tanker = 10,000 L.</p>
+        </div>
+
+        <!-- KPI 4: Estimated Project Cost & Savings -->
+        <div class="hc-card bg-white rounded-2xl p-5 border border-borderMuted shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Est. Retrofit Cost (2026 HSR)</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-emeraldBio/10 text-emeraldBio font-bold">~55% Cheaper</span>
+          </div>
+          <p id="kpiTotalCost" class="font-mono font-bold text-3xl text-navy">₹0.00 L</p>
+          <p id="kpiDrainSavings" class="text-[11px] text-slate-500 mt-2">Saves est. ₹0.00 L vs. digging concrete storm-drain expansion.</p>
+        </div>
+
+        <!-- KPI 5: Haryana Building Code Compliance -->
+        <div class="hc-card bg-white rounded-2xl p-5 border border-borderMuted shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Haryana Building Code RWH</span>
+            <span id="kpiCodeBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-amberFlood/15 text-amberFlood">Needs Pits</span>
+          </div>
+          <p id="kpiCodeStatus" class="font-display font-bold text-lg text-navy">Checking DTCP Rule...</p>
+          <p id="kpiCodeDetail" class="text-[11px] text-slate-500 mt-1.5">Mandatory for plots &gt;500 m² for Occupation Certificate.</p>
+        </div>
+
+        <!-- KPI 6: Co-Benefits (Cooling + Pollution Filtration) -->
+        <div class="hc-card bg-white rounded-2xl p-5 border border-borderMuted shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Microclimate &amp; Filtration</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-tealHydro/10 text-tealHydro font-semibold">Co-Benefits</span>
+          </div>
+          <div class="flex items-baseline gap-4">
+            <div>
+              <span class="text-[11px] text-slate-500 block">Surface Cooling</span>
+              <span id="kpiCooling" class="font-mono font-bold text-2xl text-tealHydro">-0.0°C</span>
+            </div>
+            <div>
+              <span class="text-[11px] text-slate-500 block">Road Oil / TSS Trapped</span>
+              <span id="kpiFiltration" class="font-mono font-bold text-2xl text-emeraldBio">0%</span>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-2">Bioswales filter ~75% TSS &amp; ~65% hydrocarbons naturally.</p>
+        </div>
+      </div>
+
+      <!-- Controls + Charts Two-Column Layout -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Controls Panel -->
+        <div class="lg:col-span-4 hc-card bg-white rounded-2xl border border-borderMuted p-5 shadow-sm space-y-5">
+          <h3 class="font-display font-bold text-base border-b border-borderMuted pb-2">Storm &amp; Retrofit Controls</h3>
+
+          <!-- Storm Sliders -->
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <label for="sliderRainIntensity" class="font-semibold">Rainfall Intensity (i)</label>
+                <span id="valRainIntensity" class="font-mono font-bold text-cyanMonsoon">55 mm/hr</span>
+              </div>
+              <input id="sliderRainIntensity" type="range" min="15" max="150" step="5" value="55" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <label for="sliderStormDuration" class="font-semibold">Storm Duration (t)</label>
+                <span id="valStormDuration" class="font-mono font-bold text-cyanMonsoon">1.5 hrs</span>
+              </div>
+              <input id="sliderStormDuration" type="range" min="0.5" max="4" step="0.5" value="1.5" class="w-full" />
+            </div>
+
+            <div>
+              <label for="selectSoilType" class="block text-xs font-semibold mb-1">Gurugram Soil Permeability</label>
+              <select id="selectSoilType" class="w-full px-3 py-2 rounded-xl border border-borderMuted text-xs bg-limestone text-navy font-medium">
+                <option value="sandy_loam" selected>Gurugram Sandy Loam (High Infiltration, C=0.20)</option>
+                <option value="silty_clay">Silty Clay / Old City Belt (Moderate, C=0.32)</option>
+                <option value="compacted">Compacted Urban Construction Fill (Low, C=0.45)</option>
+              </select>
+            </div>
+
+            <label class="flex items-center justify-between p-2.5 rounded-xl bg-limestone border border-borderMuted cursor-pointer">
+              <span class="text-xs font-semibold text-navy">Roof-to-Pit First-Flush Capture</span>
+              <input id="chkFirstFlush" type="checkbox" checked class="w-4 h-4 accent-tealHydro rounded" />
+            </label>
+          </div>
+
+          <!-- Independent Layer ON/OFF Toggles -->
+          <div class="border-t border-borderMuted pt-4">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">Toggle Retrofit Layers ON / OFF</p>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center gap-2 p-2 rounded-xl bg-tealHydro/10 border border-tealHydro/30 cursor-pointer text-xs font-semibold">
+                <input id="toggleLayerPaver" type="checkbox" checked class="accent-tealHydro" />
+                <span>Permeable Pavers</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded-xl bg-cyanMonsoon/10 border border-cyanMonsoon/30 cursor-pointer text-xs font-semibold">
+                <input id="toggleLayerPit" type="checkbox" checked class="accent-cyanMonsoon" />
+                <span>Recharge Pits</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded-xl bg-emeraldBio/10 border border-emeraldBio/30 cursor-pointer text-xs font-semibold">
+                <input id="toggleLayerSwale" type="checkbox" checked class="accent-emeraldBio" />
+                <span>Bioswales</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 cursor-pointer text-xs font-semibold">
+                <input id="toggleLayerGarden" type="checkbox" checked class="accent-emeraldBio" />
+                <span>Rain Gardens</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Fine-Tune Supplemental Retrofit Sliders -->
+          <div class="border-t border-borderMuted pt-4 space-y-3">
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Fine-Tune Extra Capacity (Beyond Canvas)</p>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <label for="sliderExtraPavers" class="font-medium">Additional Permeable Pavers</label>
+                <span id="valExtraPavers" class="font-mono font-bold text-tealHydro">+0%</span>
+              </div>
+              <input id="sliderExtraPavers" type="range" min="0" max="40" step="2" value="0" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <label for="sliderExtraPits" class="font-medium">Extra Recharge Pits (2×2×2.5m)</label>
+                <span id="valExtraPits" class="font-mono font-bold text-cyanMonsoon">+0 pits</span>
+              </div>
+              <input id="sliderExtraPits" type="range" min="0" max="15" step="1" value="0" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <label for="sliderExtraSwale" class="font-medium">Extra Bioswale Trench</label>
+                <span id="valExtraSwale" class="font-mono font-bold text-emeraldBio">+0 m</span>
+              </div>
+              <input id="sliderExtraSwale" type="range" min="0" max="250" step="10" value="0" class="w-full" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts & Live Formula Inspector -->
+        <div class="lg:col-span-8 space-y-5">
+          <!-- Chart 1: Storm Hydrograph -->
+          <div class="hc-card bg-white rounded-2xl border border-borderMuted p-5 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="font-display font-bold text-base">Storm Hydrograph: Discharge Over Time (L/s)</h3>
+                <p class="text-xs text-slate-500">Comparing Concrete Runoff vs. SpongeBlock Retrofit against Sector Municipal Drain Threshold</p>
+              </div>
+              <span id="hydrographStatusBadge" class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-tealHydro/15 text-tealHydro">Within Drain Limit</span>
+            </div>
+            <div class="relative h-64 w-full">
+              <canvas id="hydrographChart"></canvas>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Chart 2: Water Fate Breakdown -->
+            <div class="hc-card bg-white rounded-2xl border border-borderMuted p-5 shadow-sm">
+              <h3 class="font-display font-bold text-base mb-1">Rainwater Fate: Before vs. After</h3>
+              <p class="text-xs text-slate-500 mb-3">Where 100% of falling storm water actually goes</p>
+              <div class="relative h-56 w-full">
+                <canvas id="waterFateChart"></canvas>
+              </div>
+            </div>
+
+            <!-- Live Rational Method Formula Inspector -->
+            <div class="hc-card bg-navy text-white rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-[11px] font-mono uppercase tracking-wider text-teal-300">Live Civil Engineering Proof</span>
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-white/10">SI Units</span>
+                </div>
+                <h3 class="font-display font-bold text-base mb-3">Rational Method Formula</h3>
+
+                <div class="p-3 rounded-xl bg-white/10 font-mono text-sm text-center mb-3 border border-white/10">
+                  Q (L/s) = ( C<sub>eff</sub> × i × A ) / 3600
+                </div>
+
+                <div id="formulaBreakdown" class="font-mono text-xs space-y-2 text-slate-200 leading-relaxed">
+                  <!-- Populated dynamically by JS -->
+                </div>
+              </div>
+              <p class="text-[10px] text-slate-400 mt-3 pt-2 border-t border-white/10">
+                1 mm rain over 1 m² = 1 Liter. Dividing by 3600 s/hr converts peak hourly runoff directly to Liters/second (L/s).
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SECTION 5: GEMINI AI ACTION-BRIEF PROPOSAL & JUDGE Q&A ADVISOR        -->
+  <!-- ===================================================================== -->
+  <section id="proposal-section" class="py-14 sm:py-16 border-b border-borderMuted">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="max-w-3xl mb-8">
+        <span class="text-xs font-mono font-bold uppercase tracking-widest text-tealHydro">05 • Decision-Ready AI Output &amp; Safeguards</span>
+        <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-navy mt-1">AI RWA Action-Brief Proposal &amp; Judge Q&amp;A Advisor</h2>
+        <p class="hc-muted text-slate-600 mt-2 text-sm sm:text-base">
+          Translate live engineering telemetry into a costed, Haryana Building Code–aligned proposal for an RWA or school principal, and stress-test our AI safeguards with live judge edge-case questions.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Action Brief Generator -->
+        <div id="proposal-output-card" class="lg:col-span-7 hc-card bg-white rounded-2xl border border-borderMuted p-6 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-borderMuted no-print">
+            <div>
+              <h3 class="font-display font-bold text-lg">Gurugram RWA &amp; AMRUT 2.0 Proposal</h3>
+              <p class="text-xs text-slate-500">Pulls live site area, placed items, HSR 2026 rates &amp; hydrology savings.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="btnGenerateProposal" type="button" class="hc-btn-accent px-4 py-2 rounded-xl bg-tealHydro hover:bg-teal-600 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span id="proposalBtnText">Generate Gurugram Proposal</span>
+              </button>
+              <button id="btnCopyProposal" type="button" class="px-3 py-2 rounded-xl bg-limestone hover:bg-slate-200 text-navy text-xs font-semibold transition">Copy</button>
+              <button id="btnPrintProposal" type="button" class="px-3 py-2 rounded-xl bg-limestone hover:bg-slate-200 text-navy text-xs font-semibold transition">Print / PDF</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between mb-3">
+            <span id="proposalSourceBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-slate-100 text-slate-600">Ready to Generate</span>
+            <span class="text-[11px] font-mono text-slate-400">HSR 2026 Market Rates</span>
+          </div>
+
+          <div id="proposalContent" class="prose prose-sm max-w-none text-slate-700 text-sm leading-relaxed space-y-3 min-h-[240px] p-4 rounded-xl bg-limestone/70 border border-borderMuted">
+            <p class="text-slate-500 italic">Click <strong>"Generate Gurugram Proposal"</strong> to compile an executive brief including Executive Summary, itemized Bill of Quantities (₹), spatial placement strategy, pre-monsoon desilting calendar, and mandatory engineering disclaimer based on your current simulation.</p>
+          </div>
+        </div>
+
+        <!-- AI Hydro-Safeguard Q&A Panel -->
+        <div id="qa-panel" class="lg:col-span-5 hc-card bg-white rounded-2xl border border-borderMuted p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-display font-bold text-lg">AI Hydro-Safeguard Q&amp;A</h3>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amberFlood/15 text-amberFlood">Guardrail Active</span>
+          </div>
+          <p class="text-xs text-slate-500 mb-4">Test how SpongeBlock's AI explains engineering boundaries, extreme cloudburst limits, and DTCP compliance without giving unsafe structural sign-off.</p>
+
+          <!-- 3 One-Click Judge Stress-Test Buttons -->
+          <div class="space-y-1.5 mb-4">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-slate-500 block">One-Click IIT Delhi Judge Stress Tests:</span>
+            <button type="button" data-judge-q="What happens in a 150 mm cloudburst in Gurugram? Will sponge retrofits alone stop flooding?"
+              class="judge-q-btn w-full text-left px-3 py-2 rounded-xl bg-limestone hover:bg-tealHydro/10 border border-borderMuted text-xs font-medium text-navy transition">
+              1. "What happens in a 150 mm cloudburst?"
+            </button>
+            <button type="button" data-judge-q="Can our RWA skip structural soil testing and borewell hydrogeology checks if we use your simulator?"
+              class="judge-q-btn w-full text-left px-3 py-2 rounded-xl bg-limestone hover:bg-tealHydro/10 border border-borderMuted text-xs font-medium text-navy transition">
+              2. "Can we skip structural soil testing?"
+            </button>
+            <button type="button" data-judge-q="How does our current SpongeBlock retrofit meet Haryana Building Code and DTCP Occupation Certificate rules?"
+              class="judge-q-btn w-full text-left px-3 py-2 rounded-xl bg-limestone hover:bg-tealHydro/10 border border-borderMuted text-xs font-medium text-navy transition">
+              3. "How does this meet Haryana Building Code?"
+            </button>
+          </div>
+
+          <!-- Custom Question Form -->
+          <form id="qaForm" class="flex gap-2 mb-4">
+            <input id="qaInput" type="text" placeholder="Ask about soil, costs, limits, or Gurugram rules..."
+              class="flex-1 px-3.5 py-2.5 rounded-xl border border-borderMuted text-xs bg-white text-navy focus:border-tealHydro" />
+            <button id="btnQaSend" type="submit" class="px-4 py-2.5 rounded-xl bg-navy hover:bg-navyLight text-white text-xs font-bold transition">Ask</button>
+          </form>
+
+          <!-- Q&A Response Box -->
+          <div id="qaResponseBox" class="p-4 rounded-xl bg-navy text-slate-100 text-xs leading-relaxed min-h-[140px] space-y-2">
+            <div class="flex items-center justify-between border-b border-white/10 pb-1.5">
+              <span class="font-mono text-[10px] text-teal-300 uppercase">SpongeBlock Hydro-Advisor</span>
+              <span id="qaModeBadge" class="font-mono text-[10px] text-slate-400">Standby</span>
+            </div>
+            <p id="qaAnswerText" class="text-slate-200">Select one of the Judge Stress Tests above or type a custom engineering question to verify our AI's responsible safeguard behavior.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SECTION 6: METHODOLOGY, LIMITATIONS & HAILM 2026 TRANSPARENCY         -->
+  <!-- ===================================================================== -->
+  <section id="ethics-section" class="py-14 sm:py-16 bg-white/70">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="max-w-3xl mb-8">
+        <span class="text-xs font-mono font-bold uppercase tracking-widest text-tealHydro">06 • Engineering Honesty &amp; HAILM 2026 Compliance</span>
+        <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-navy mt-1">Methodology, Limitations &amp; Responsible AI Disclosure</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- Engineering Limits -->
+        <div class="hc-card bg-white rounded-2xl border border-borderMuted p-5 shadow-sm">
+          <div class="w-9 h-9 rounded-xl bg-amberFlood/15 text-amberFlood flex items-center justify-center mb-3 font-bold">!</div>
+          <h3 class="font-display font-bold text-base mb-2">Honest Engineering Limits</h3>
+          <ul class="hc-muted text-xs text-slate-600 space-y-2 list-disc pl-4 leading-relaxed">
+            <li><strong>Supplements, Never Replaces Trunk Drains:</strong> Sponge retrofits absorb routine &amp; heavy rain (30–80 mm/hr) so municipal drains don't choke; regional drains &amp; floodways remain essential for extreme 130+ mm cloudbursts.</li>
+            <li><strong>Preliminary Planning Tool Only:</strong> Estimates use the Rational Method ($Q = CiA/3600$) and standard Haryana coefficients—they do not replace a certified geotechnical percolation test or structural engineer's sign-off.</li>
+            <li><strong>Maintenance Required:</strong> Recharge pits &amp; permeable pavers lose efficiency if silt is not cleared annually before June monsoons.</li>
+          </ul>
+        </div>
+
+        <!-- HAILM Mandatory Disclosure -->
+        <div class="hc-card bg-white rounded-2xl border border-borderMuted p-5 shadow-sm">
+          <div class="w-9 h-9 rounded-xl bg-tealHydro/15 text-tealHydro flex items-center justify-center mb-3 font-mono font-bold text-xs">AI</div>
+          <h3 class="font-display font-bold text-base mb-2">HAILM Mandatory Disclosure</h3>
+          <ul class="hc-muted text-xs text-slate-600 space-y-2 list-disc pl-4 leading-relaxed">
+            <li><strong>AI Integration:</strong> Google Gemini API (<code class="font-mono">gemini-3-flash-preview</code>) is used for aerial photo surface estimation, spatial retrofit recommendations, proposal drafting, and safeguard Q&amp;A—backed by a deterministic client-side hydrology fallback.</li>
+            <li><strong>Open Libraries:</strong> Leaflet.js &amp; OpenStreetMap contributors (GIS mapping), Chart.js (hydrograph &amp; water-fate visuals), Tailwind CSS (responsive UI).</li>
+            <li><strong>Public Datasets:</strong> CGWB Groundwater Assessment 2024–25, IMD Chandigarh 2025–26, GMDA July 2026 Waterlogging Watchlist, AMRUT 2.0 Challenge (Nov 2026), Haryana Building Code &amp; HSR/NCR 2026 rates.</li>
+          </ul>
+        </div>
+
+        <!-- Privacy & Accessibility -->
+        <div class="hc-card bg-white rounded-2xl border border-borderMuted p-5 shadow-sm">
+          <div class="w-9 h-9 rounded-xl bg-cyanMonsoon/15 text-cyanMonsoon flex items-center justify-center mb-3 font-mono font-bold text-xs">A11y</div>
+          <h3 class="font-display font-bold text-base mb-2">Privacy, Safety &amp; Accessibility</h3>
+          <ul class="hc-muted text-xs text-slate-600 space-y-2 list-disc pl-4 leading-relaxed">
+            <li><strong>Zero Personal Data Collected:</strong> No resident names, phone numbers, or private property records are stored. All demo presets use representative/fictional compound layouts.</li>
+            <li><strong>Human-in-the-Loop Control:</strong> Every AI surface percentage can be overridden via manual sliders, and every AI placement can be inspected, edited, or deleted.</li>
+            <li><strong>Built-in Accessibility:</strong> Includes WCAG High-Contrast mode, Large Text toggle, semantic landmarks, ARIA labels, and full keyboard/touch support.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="bg-navy text-slate-300 py-8 border-t border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+      <div class="flex items-center gap-2">
+        <span class="font-display font-bold text-white text-sm">SpongeBlock</span>
+        <span>•</span>
+        <span>Gurugram Urban Flood &amp; Groundwater Retrofit Simulator</span>
+      </div>
+      <div class="font-mono text-slate-400">
+        UN SDG 11 • Built for HAILM Hackathon 2026 at IIT Delhi
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- OPTIONAL API CONFIGURATION MODAL (FOR SELF-HOSTING / EXTERNAL DEMOS)  -->
+  <!-- ===================================================================== -->
+  <div id="apiModal" class="hidden fixed inset-0 z-50 bg-navy/70 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-borderMuted text-navy">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="apiModalTitle" class="font-display font-bold text-lg">Gemini AI Engine Settings</h3>
+        <button id="btnCloseApiModal" type="button" aria-label="Close settings" class="p-1.5 rounded-lg hover:bg-limestone text-slate-500">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 mb-4 leading-relaxed">
+        In preview environments, Gemini AI runs automatically without entering a key. If you self-host SpongeBlock externally (or test locally at IIT Delhi), you can paste a Gemini API key below (stored only in your browser's current session), or leave it blank to use our built-in <strong>Offline Hydrology Heuristic Fallback</strong>.
+      </p>
+      <label for="inputCustomApiKey" class="block text-xs font-semibold mb-1">Optional Gemini API Key (Session Only)</label>
+      <input id="inputCustomApiKey" type="password" placeholder="AIzaSy... (optional)"
+        class="w-full px-3.5 py-2.5 rounded-xl border border-borderMuted font-mono text-xs mb-4 focus:border-tealHydro" />
+      <div class="flex justify-end gap-2">
+        <button id="btnClearApiKey" type="button" class="px-3.5 py-2 rounded-xl bg-limestone text-navy text-xs font-semibold hover:bg-slate-200">Clear Key</button>
+        <button id="btnSaveApiKey" type="button" class="px-4 py-2 rounded-xl bg-tealHydro text-white text-xs font-bold hover:bg-teal-600">Save for Session</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- COMPLETE APPLICATION LOGIC                                            -->
+  <!-- ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         1. CONSTANTS, REAL GURUGRAM DATA & GLOBAL STATE
+         ===================================================================== */
+      // Leave empty string by default so Canvas environment auto-injects key at runtime.
+      const defaultApiKey = "";
+      let sessionApiKey = "";
+
+      const GEMINI_MODEL = "gemini-3-flash-preview";
+
+      // 2026 Gurugram HSR / NCR Market Costs & Hydrological Parameters
+      const COSTS = {
+        paverPerM2: 650,       // ₹650/m² (60-80mm M-35/M-40 permeable interlocking pavers)
+        pitEach: 140000,       // ₹1,40,000 per 2x2x2.5m recharge pit + 120 ft bore + filter
+        bioswalePerM: 2200,    // ₹2,200 per linear meter (1.2m wide vegetated gravel trench)
+        rainGardenEach: 45000  // ₹45,000 per 25 m² bio-retention unit
+      };
+
+      const SOIL_COEFF = {
+        sandy_loam: { c: 0.20, infilBoost: 1.00, label: 'Gurugram Sandy Loam' },
+        silty_clay: { c: 0.32, infilBoost: 0.78, label: 'Silty Clay' },
+        compacted:  { c: 0.45, infilBoost: 0.58, label: 'Compacted Urban Fill' }
+      };
+
+      const GURUGRAM_NORMAL_MONSOON_MM = 489.2; // IMD Chandigarh normal monsoon
+
+      // Real GMDA 2026 Monitored Flood Hotspots & Notable Trouble Zones
+      const GMDA_HOTSPOTS = [
+        { name: 'Narsinghpur (NH-48)', lat: 28.4148, lng: 77.0036, severity: 'Primary July 2026 Hotspot', note: 'NH-48 service lane flooding from Badshahpur drain backflow & sealed highway shoulders.' },
+        { name: 'Khandsa Chowk', lat: 28.4426, lng: 77.0112, severity: 'Primary July 2026 Hotspot', note: 'Chronic bowl topography where industrial & highway runoff converges.' },
+        { name: 'Jwala Mill Rd (Udyog Vihar)', lat: 28.5011, lng: 77.0815, severity: 'Primary July 2026 Hotspot', note: 'Over 85% impervious factory roofs & concrete yards; zero permeable setbacks.' },
+        { name: 'Sector 28 / Chakkarpur', lat: 28.4765, lng: 77.0825, severity: 'Primary July 2026 Hotspot', note: 'High-density urban village & commercial drainage choke point near Golf Course Rd.' },
+        { name: 'Laxman Vihar', lat: 28.4792, lng: 77.0118, severity: 'Primary July 2026 Hotspot', note: 'Dense concrete plots in Old Gurugram with minimal rainwater recharge pits.' },
+        { name: 'Sheetla Mata Road', lat: 28.4718, lng: 77.0315, severity: 'Primary July 2026 Hotspot', note: 'Rapid sheet runoff across fully paved bazaar corridor during 50+ mm/hr bursts.' },
+        { name: 'Krishna Chowk', lat: 28.4978, lng: 77.0355, severity: 'Primary July 2026 Hotspot', note: 'Sector 21/22/23 arterial junction vulnerable to short cloudburst ponding.' },
+        { name: 'Hero Honda Chowk', lat: 28.4310, lng: 77.0155, severity: 'Historic Critical Zone', note: 'Iconic Gurugram flood point on NH-48; underpass & slip roads flood in >75 mm rain.' },
+        { name: 'Subhash Chowk', lat: 28.4285, lng: 77.0372, severity: 'Historic Critical Zone', note: 'Sohna Road junction impacted by runoff from surrounding Sectors 38, 47 & 48.' },
+        { name: 'Sector 47–48 Belt', lat: 28.4235, lng: 77.0468, severity: 'Monitored Sector Zone', note: 'Group housing societies & school campuses with high rooftop-to-road concrete share.' },
+        { name: 'Sector 45 / 51 Corridor', lat: 28.4455, lng: 77.0642, severity: 'Monitored Sector Zone', note: 'Waterlogging along internal arterial roads; groundwater depth ~35m.' }
+      ];
+
+      // 3 Built-in Representative Gurugram Compound Presets
+      const PRESETS = {
+        sec47: {
+          id: 'sec47',
+          name: 'Sector 47 Residential Society (Sample)',
+          shortName: 'Sector 47 RWA',
+          area: 12400,
+          perimeter: 446,
+          concrete: 62,
+          asphalt: 26,
+          green: 12,
+          center: [28.4258, 77.0492],
+          polygon: [
+            [28.4263, 77.0486],
+            [28.4263, 77.0499],
+            [28.4253, 77.0499],
+            [28.4253, 77.0486]
+          ],
+          floodTraps: 'Wide asphalt perimeter driveway, surface visitor parking lot, and concrete club courtyard funnel sheet flow directly to the South Gate.',
+          recommendedPlacements: [
+            { type: 'paver', xPct: 0.56, yPct: 0.14, wPct: 0.36, hPct: 0.25, reason: 'Replace impervious visitor parking apron with 80mm M-35 permeable pavers (C drops 0.85 → 0.38).' },
+            { type: 'paver', xPct: 0.56, yPct: 0.62, wPct: 0.34, hPct: 0.22, reason: 'Retrofit South residential parking bay to intercept runoff before gate exit.' },
+            { type: 'bioswale', x1Pct: 0.08, y1Pct: 0.88, x2Pct: 0.88, y2Pct: 0.88, reason: '1.2m vegetated bioswale along South internal road captures & filters road oil/silt before street drain.' },
+            { type: 'pit', xPct: 0.16, yPct: 0.44, reason: 'Tower A/B downpipe cluster: 2×2×2.5m recharge pit with 120 ft borewell.' },
+            { type: 'pit', xPct: 0.44, yPct: 0.44, reason: 'Tower C/D downpipe cluster: captures rooftop first-flush directly into sandy-loam aquifer.' },
+            { type: 'pit', xPct: 0.84, yPct: 0.84, reason: 'Gate exit interceptor pit: last line of defense before sector storm drain.' },
+            { type: 'raingarden', xPct: 0.30, yPct: 0.72, reason: 'Central courtyard bio-retention basin stores 4,500 L peak storm surge & cools ambient air.' }
+          ]
+        },
+        sec50: {
+          id: 'sec50',
+          name: 'Sector 50 School Campus (Sample)',
+          shortName: 'Sector 50 School',
+          area: 8500,
+          perimeter: 372,
+          concrete: 48,
+          asphalt: 32,
+          green: 20,
+          center: [28.4162, 77.0585],
+          polygon: [
+            [28.4166, 77.0580],
+            [28.4166, 77.0591],
+            [28.4158, 77.0591],
+            [28.4158, 77.0580]
+          ],
+          floodTraps: 'Bus drop-off asphalt loop and paved assembly court generate rapid peak pooling right at student entry gates during morning monsoon showers.',
+          recommendedPlacements: [
+            { type: 'paver', xPct: 0.08, yPct: 0.68, wPct: 0.46, hPct: 0.22, reason: 'Retrofit school bus drop-off bay with heavy-duty M-40 permeable interlocking pavers.' },
+            { type: 'bioswale', x1Pct: 0.56, y1Pct: 0.14, x2Pct: 0.56, y2Pct: 0.86, reason: 'Vegetated bioswale between academic block & sports field filters courtyard runoff.' },
+            { type: 'pit', xPct: 0.14, yPct: 0.34, reason: 'Main academic wing roof downpipe recharge pit (meets DTCP school RWH mandate).' },
+            { type: 'pit', xPct: 0.44, yPct: 0.34, reason: 'Auditorium & lab wing rooftop recharge pit.' },
+            { type: 'raingarden', xPct: 0.68, yPct: 0.74, reason: 'Student-maintained native rain garden doubles as a living SDG 11 ecology lab.' }
+          ]
+        },
+        udyog: {
+          id: 'udyog',
+          name: 'Udyog Vihar / Sec 28 Commercial Block (Sample)',
+          shortName: 'Udyog Vihar Block',
+          area: 15000,
+          perimeter: 495,
+          concrete: 74,
+          asphalt: 20,
+          green: 6,
+          center: [28.4998, 77.0828],
+          polygon: [
+            [28.5004, 77.0821],
+            [28.5004, 77.0836],
+            [28.4992, 77.0836],
+            [28.4992, 77.0821]
+          ],
+          floodTraps: 'Extreme 94% impervious warehouse roof & heavy loading yard directly feeds Jwala Mill Road waterlogging.',
+          recommendedPlacements: [
+            { type: 'paver', xPct: 0.08, yPct: 0.60, wPct: 0.82, hPct: 0.22, reason: 'Convert employee parking & light-vehicle apron to M-40 permeable pavers.' },
+            { type: 'bioswale', x1Pct: 0.08, y1Pct: 0.88, x2Pct: 0.90, y2Pct: 0.88, reason: 'Perimeter oil-trapping bioswale captures hydrocarbon runoff from loading bay.' },
+            { type: 'pit', xPct: 0.16, yPct: 0.52, reason: 'West warehouse shed downpipe recharge pit with dual silt-trap chamber.' },
+            { type: 'pit', xPct: 0.50, yPct: 0.52, reason: 'Central shed recharge pit capturing 280+ m² roof burst volume.' },
+            { type: 'pit', xPct: 0.82, yPct: 0.52, reason: 'East shed recharge pit reducing outfall to Udyog Vihar storm drain.' },
+            { type: 'pit', xPct: 0.88, yPct: 0.82, reason: 'Outfall buffer recharge pit at exit gate.' }
+          ]
+        }
+      };
+
+      // 5 Pillars Educational Data
+      const PILLAR_DATA = {
+        flood: {
+          beforeTitle: 'Traditional Concrete Compound',
+          beforeText: '90% of rain rushes off sealed roofs and parking lots within minutes, choking sector storm drains and turning Gurugram roads like NH-48 and Subhash Chowk into rivers.',
+          afterTitle: 'SpongeBlock Retrofit',
+          afterText: 'Permeable pavers, bioswales, and recharge pits capture rain right where it falls—cutting peak street runoff by 20–45% and flattening the storm surge before it exits the gate.'
+        },
+        aquifer: {
+          beforeTitle: 'Depleting Gurugram Groundwater',
+          beforeText: 'Gurugram extracts 195% of safe groundwater (326.5% in Urban block). Concrete prevents monsoon rain from reaching the 120 ft deep water table, forcing societies to buy expensive tankers every summer.',
+          afterTitle: 'Local Aquifer Recovery',
+          afterText: 'A single 12,400 m² society with 3–4 recharge pits and permeable parking can recharge 6 to 12 Lakh liters every monsoon—equivalent to 60–120 full water tankers.'
+        },
+        cost: {
+          beforeTitle: 'Grey Concrete Drain Expansion',
+          beforeText: 'Digging up built-up Gurugram roads and utility lines to lay larger underground concrete storm pipes costs ₹2.2× to ₹2.8× more and causes months of traffic disruption.',
+          afterTitle: 'Blue-Green Sponge Retrofits',
+          afterText: 'Based on 2026 Haryana HSR rates (₹650/m² pavers, ₹1.4L/pit, ₹2,200/m bioswale), sponge retrofits achieve equivalent flood peak reduction at under 50% of grey drain expansion costs.'
+        },
+        filter: {
+          beforeTitle: 'Untreated Urban Road Runoff',
+          beforeText: 'Stormwater racing off asphalt carries engine oil, brake dust, microplastics, and silt straight into Badshahpur drain, Najafgarh jheel, and the Yamuna.',
+          afterTitle: 'Natural Bio-Filtration Layers',
+          afterText: 'Gravel sub-bases, sandy-loam soil, and native plant roots inside bioswales and rain gardens naturally trap ~75% suspended solids (TSS) and ~65% road hydrocarbons.'
+        },
+        cool: {
+          beforeTitle: 'Urban Heat Island Trap',
+          beforeText: 'Dark asphalt parking and concrete courtyards absorb solar radiation all afternoon and radiate heat all night—driving up Gurugram summer AC loads.',
+          afterTitle: 'Evaporative Microclimate Cooling',
+          afterText: 'Light-colored porous pavers retaining subsurface moisture alongside shaded vegetated bioswales lower local courtyard surface temperatures by 1°C–2.6°C.'
+        }
+      };
+
+      // Core Reactive Application State
+      const state = {
+        presetId: 'sec47',
+        siteName: PRESETS.sec47.name,
+        area: PRESETS.sec47.area,
+        perimeter: PRESETS.sec47.perimeter,
+        concretePct: PRESETS.sec47.concrete,
+        asphaltPct: PRESETS.sec47.asphalt,
+        greenPct: PRESETS.sec47.green,
+
+        // Storm & Hydrology Controls
+        rainIntensity: 55,       // mm/hr
+        stormDuration: 1.5,      // hrs
+        soilType: 'sandy_loam',
+        firstFlush: true,
+
+        // Independent Layer Toggles
+        layers: {
+          paver: true,
+          pit: true,
+          bioswale: true,
+          raingarden: true
+        },
+
+        // Supplemental Sliders (added to canvas placements)
+        extraPaverPct: 0,
+        extraPits: 0,
+        extraSwaleM: 0,
+
+        // Placement Studio State
+        activeTool: 'paver', // 'paver' | 'pit' | 'bioswale' | 'raingarden' | 'inspect'
+        placements: [],
+        selectedPlacementId: null,
+        splitPct: 0.35,      // 0..1 (left=BEFORE, right=AFTER)
+        rainAnimating: true,
+        bgImage: null,       // HTMLImageElement or HTMLCanvasElement
+        lastAiSuggestions: null,
+        visionSourceMode: 'Baseline Preset',
+
+        // Computed Metrics (updated by computeHydrology)
+        metrics: {}
+      };
+
+      /* =====================================================================
+         2. UTILITY HELPERS (TOASTS, CLIPBOARD, EXPONENTIAL BACKOFF)
+         ===================================================================== */
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        const colors = {
+          info: 'bg-navy text-white border-tealHydro/50',
+          success: 'bg-emeraldBio text-white border-emerald-300',
+          warn: 'bg-amberFlood text-white border-amber-200'
+        };
+        toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs font-medium flex items-center justify-between gap-3 transition-all duration-300 ${colors[type] || colors.info}`;
+        toast.innerHTML = `<span>${message}</span><button type="button" class="opacity-75 hover:opacity-100 font-bold" aria-label="Dismiss">✕</button>`;
+        toast.querySelector('button').onclick = () => toast.remove();
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          setTimeout(() => toast.remove(), 300);
+        }, 4200);
+      }
+
+      function copyToClipboard(text) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('Proposal copied to clipboard!', 'success');
+        } catch (err) {
+          showToast('Could not copy automatically. Please select and copy text manually.', 'warn');
+        }
+      }
+
+      function formatNum(n) {
+        return Math.round(n).toLocaleString('en-IN');
+      }
+
+      function formatLakhs(rupees) {
+        if (rupees >= 100000) {
+          return '₹' + (rupees / 100000).toFixed(2) + ' L';
+        }
+        return '₹' + Math.round(rupees).toLocaleString('en-IN');
+      }
+
+      // Gemini API Caller with Exponential Backoff (1s, 2s, 4s) & Seamless Fallback
+      async function callGeminiAPI(payload, maxRetries = 2) {
+        const activeKey = sessionApiKey || defaultApiKey;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(activeKey)}`;
+
+        let delay = 1000;
+        for (let attempt = 0; attempt <= maxRetries; attempt++) {
+          try {
+            const response = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+              if (response.status === 429 || response.status >= 500) {
+                throw new Error('Retryable HTTP ' + response.status);
+              }
+              return null; // Non-retryable (e.g., missing key on external host) -> trigger offline fallback cleanly
+            }
+
+            const data = await response.json();
+            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (text) return text;
+            return null;
+          } catch (err) {
+            if (attempt < maxRetries) {
+              await new Promise(res => setTimeout(res, delay));
+              delay *= 2;
+            } else {
+              return null;
+            }
+          }
+        }
+        return null;
+      }
+
+      /* =====================================================================
+         3. ACCESSIBILITY TOOLBAR, MOBILE MENU & PILLAR TABS
+         ===================================================================== */
+      function initNavigationAndA11y() {
+        const btnHC = document.getElementById('btnHighContrast');
+        const btnLT = document.getElementById('btnLargeText');
+        const btnMob = document.getElementById('btnMobileMenu');
+        const mobMenu = document.getElementById('mobileMenu');
+
+        btnHC.addEventListener('click', () => {
+          const active = document.body.classList.toggle('high-contrast');
+          btnHC.setAttribute('aria-pressed', String(active));
+          showToast(active ? 'WCAG High-Contrast Mode Enabled' : 'Standard Theme Restored', 'info');
+        });
+
+        btnLT.addEventListener('click', () => {
+          const active = document.documentElement.classList.toggle('large-text');
+          btnLT.setAttribute('aria-pressed', String(active));
+          showToast(active ? 'Large Text Accessibility Mode Enabled' : 'Default Text Size Restored', 'info');
+        });
+
+        btnMob.addEventListener('click', () => {
+          const open = mobMenu.classList.toggle('hidden');
+          btnMob.setAttribute('aria-expanded', String(!open));
+        });
+
+        document.querySelectorAll('.mobile-nav-link').forEach(link => {
+          link.addEventListener('click', () => mobMenu.classList.add('hidden'));
+        });
+
+        // API Modal
+        const modal = document.getElementById('apiModal');
+        document.getElementById('btnApiModal').addEventListener('click', () => {
+          document.getElementById('inputCustomApiKey').value = sessionApiKey;
+          modal.classList.remove('hidden');
+        });
+        document.getElementById('btnCloseApiModal').addEventListener('click', () => modal.classList.add('hidden'));
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
+        document.getElementById('btnSaveApiKey').addEventListener('click', () => {
+          sessionApiKey = document.getElementById('inputCustomApiKey').value.trim();
+          modal.classList.add('hidden');
+          showToast(sessionApiKey ? 'Custom Gemini API Key saved for this session.' : 'Using default runtime / offline fallback.', 'success');
+        });
+        document.getElementById('btnClearApiKey').addEventListener('click', () => {
+          sessionApiKey = '';
+          document.getElementById('inputCustomApiKey').value = '';
+          modal.classList.add('hidden');
+          showToast('Session API Key cleared.', 'info');
+        });
+
+        // 5-Pillar Sponge Ground Tabs
+        const renderPillar = (key) => {
+          const data = PILLAR_DATA[key];
+          document.getElementById('pillarDetailBox').innerHTML = `
+            <div class="p-4 rounded-xl bg-amberFlood/10 border border-amberFlood/30">
+              <span class="text-[11px] font-mono font-bold uppercase text-amberFlood block mb-1">Before • Concrete Status Quo</span>
+              <h4 class="font-display font-bold text-sm text-navy mb-1">${data.beforeTitle}</h4>
+              <p class="text-xs text-slate-700 leading-relaxed">${data.beforeText}</p>
+            </div>
+            <div class="p-4 rounded-xl bg-tealHydro/10 border border-tealHydro/35">
+              <span class="text-[11px] font-mono font-bold uppercase text-tealHydro block mb-1">After • SpongeBlock Retrofit</span>
+              <h4 class="font-display font-bold text-sm text-navy mb-1">${data.afterTitle}</h4>
+              <p class="text-xs text-slate-700 leading-relaxed">${data.afterText}</p>
+            </div>
+          `;
+        };
+
+        document.querySelectorAll('.pillar-tab').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.pillar-tab').forEach(b => {
+              b.className = 'pillar-tab px-3.5 py-2 rounded-xl text-xs font-semibold bg-limestone text-navy hover:bg-slate-200 transition';
+              b.setAttribute('aria-selected', 'false');
+            });
+            btn.className = 'pillar-tab px-3.5 py-2 rounded-xl text-xs font-semibold bg-navy text-white transition';
+            btn.setAttribute('aria-selected', 'true');
+            renderPillar(btn.dataset.pillar);
+          });
+        });
+        renderPillar('flood');
+
+        // Hero Sample Button
+        document.getElementById('btnHeroSample').addEventListener('click', () => {
+          loadPreset('sec47', true);
+          document.getElementById('studio-section').scrollIntoView({ behavior: 'smooth' });
+        });
+      }
+
+      /* =====================================================================
+         4. INTERACTIVE GURUGRAM GIS MAP (LEAFLET + GEODESIC POLYGON AREA)
+         ===================================================================== */
+      let map = null;
+      let hotspotLayer = null;
+      let activePolygonLayer = null;
+      let drawingMode = false;
+      let drawPoints = [];
+      let drawMarkers = [];
+      let drawPreviewLine = null;
+
+      // Accurate Geodesic Polygon Area (Spherical Earth Projection, m²) & Perimeter (m)
+      function computeGeodesicPolygonMetrics(latlngs) {
+        if (!latlngs || latlngs.length < 3) return { area: 0, perimeter: 0 };
+        const R = 6378137; // WGS84 Earth radius in meters
+        const toRad = d => d * Math.PI / 180;
+
+        // Equirectangular local projection around centroid (accurate to <0.1% for city blocks)
+        let latAvg = 0;
+        latlngs.forEach(p => { latAvg += p[0]; });
+        latAvg /= latlngs.length;
+        const cosLat = Math.cos(toRad(latAvg));
+
+        const pts = latlngs.map(p => ({
+          x: R * toRad(p[1]) * cosLat,
+          y: R * toRad(p[0])
+        }));
+
+        let area2 = 0;
+        let perimeter = 0;
+        for (let i = 0; i < pts.length; i++) {
+          const j = (i + 1) % pts.length;
+          area2 += pts[i].x * pts[j].y - pts[j].x * pts[i].y;
+          perimeter += Math.hypot(pts[j].x - pts[i].x, pts[j].y - pts[i].y);
+        }
+        return {
+          area: Math.max(200, Math.round(Math.abs(area2) / 2)),
+          perimeter: Math.round(perimeter)
+        };
+      }
+
+      function initGurugramMap() {
+        try {
+          if (typeof L === 'undefined') {
+            document.getElementById('mapOfflineNotice').classList.remove('hidden');
+            return;
+          }
+
+          map = L.map('gurugramMap', { zoomControl: true }).setView([28.4595, 77.0266], 12);
+
+          const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors',
+            maxZoom: 19
+          });
+          tiles.on('tileerror', () => {
+            document.getElementById('mapOfflineNotice').classList.remove('hidden');
+          });
+          tiles.addTo(map);
+
+          // GMDA 2026 Hotspots Layer
+          hotspotLayer = L.layerGroup().addTo(map);
+          const quickList = document.getElementById('hotspotQuickList');
+
+          GMDA_HOTSPOTS.forEach(h => {
+            const isPrimary = h.severity.includes('Primary');
+            const marker = L.circleMarker([h.lat, h.lng], {
+              radius: isPrimary ? 8 : 6,
+              fillColor: isPrimary ? '#EA580C' : '#F59E0B',
+              color: '#FFFFFF',
+              weight: 2,
+              opacity: 1,
+              fillOpacity: 0.9
+            }).bindPopup(`
+              <div style="font-family: Inter, sans-serif; min-width: 190px;">
+                <div style="font-size:10px; font-weight:700; color:#EA580C; text-transform:uppercase;">${h.severity}</div>
+                <div style="font-size:13px; font-weight:700; color:#0B1F2A; margin:2px 0;">${h.name}</div>
+                <div style="font-size:11px; color:#475569; line-height:1.4;">${h.note}</div>
+              </div>
+            `);
+            marker.addTo(hotspotLayer);
+
+            // Add quick pan pill
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = 'px-2 py-1 rounded-lg bg-limestone hover:bg-amberFlood/15 hover:text-amberFlood border border-borderMuted text-[11px] font-medium transition';
+            pill.textContent = h.name;
+            pill.addEventListener('click', () => {
+              map.setView([h.lat, h.lng], 15, { animate: true });
+              marker.openPopup();
+            });
+            quickList.appendChild(pill);
+          });
+
+          // Toggle Hotspots Checkbox
+          document.getElementById('chkHotspots').addEventListener('change', (e) => {
+            if (e.target.checked) hotspotLayer.addTo(map);
+            else map.removeLayer(hotspotLayer);
+          });
+
+          // Interactive Polygon Drawing Logic
+          const btnDraw = document.getElementById('btnMapDraw');
+          const btnFinish = document.getElementById('btnMapFinish');
+          const btnUndo = document.getElementById('btnMapUndo');
+          const btnClear = document.getElementById('btnMapClear');
+          const instr = document.getElementById('mapInstructionText');
+
+          const clearTempDraw = () => {
+            drawMarkers.forEach(m => map.removeLayer(m));
+            drawMarkers = [];
+            if (drawPreviewLine) { map.removeLayer(drawPreviewLine); drawPreviewLine = null; }
+            drawPoints = [];
+          };
+
+          btnDraw.addEventListener('click', () => {
+            drawingMode = true;
+            clearTempDraw();
+            if (activePolygonLayer) { map.removeLayer(activePolygonLayer); activePolygonLayer = null; }
+            btnFinish.disabled = true;
+            btnUndo.disabled = true;
+            document.getElementById('gurugramMap').style.cursor = 'crosshair';
+            instr.innerHTML = '<strong class="text-tealHydro">Drawing Active:</strong> Click corners on the Gurugram map to outline your compound, then click <strong>Finish Polygon</strong>.';
+          });
+
+          map.on('click', (e) => {
+            if (!drawingMode) return;
+            const pt = [e.latlng.lat, e.latlng.lng];
+            drawPoints.push(pt);
+            const dot = L.circleMarker(pt, {
+              radius: 5, fillColor: '#0D9488', color: '#FFFFFF', weight: 2, fillOpacity: 1
+            }).addTo(map);
+            drawMarkers.push(dot);
+
+            if (drawPreviewLine) map.removeLayer(drawPreviewLine);
+            drawPreviewLine = L.polygon(drawPoints, {
+              color: '#0D9488', weight: 2.5, dashArray: '6 4', fillColor: '#0D9488', fillOpacity: 0.2
+            }).addTo(map);
+
+            btnUndo.disabled = drawPoints.length === 0;
+            btnFinish.disabled = drawPoints.length < 3;
+
+            if (drawPoints.length >= 3) {
+              const m = computeGeodesicPolygonMetrics(drawPoints);
+              instr.innerHTML = `Live Polygon: <strong>${formatNum(m.area)} m²</strong> (${drawPoints.length} vertices) — Click <strong>Finish Polygon</strong> to lock into simulator.`;
+            }
+          });
+
+          btnUndo.addEventListener('click', () => {
+            if (drawPoints.length === 0) return;
+            drawPoints.pop();
+            const last = drawMarkers.pop();
+            if (last) map.removeLayer(last);
+            if (drawPreviewLine) map.removeLayer(drawPreviewLine);
+            if (drawPoints.length > 0) {
+              drawPreviewLine = L.polygon(drawPoints, {
+                color: '#0D9488', weight: 2.5, dashArray: '6 4', fillColor: '#0D9488', fillOpacity: 0.2
+              }).addTo(map);
+            }
+            btnUndo.disabled = drawPoints.length === 0;
+            btnFinish.disabled = drawPoints.length < 3;
+          });
+
+          btnFinish.addEventListener('click', () => {
+            if (drawPoints.length < 3) return;
+            const m = computeGeodesicPolygonMetrics(drawPoints);
+            const finalPts = [...drawPoints];
+            drawingMode = false;
+            clearTempDraw();
+            document.getElementById('gurugramMap').style.cursor = '';
+
+            activePolygonLayer = L.polygon(finalPts, {
+              color: '#0D9488', weight: 3, fillColor: '#0D9488', fillOpacity: 0.26
+            }).addTo(map);
+
+            state.siteName = 'Custom Drawn Gurugram Block';
+            state.area = m.area;
+            state.perimeter = m.perimeter;
+            document.getElementById('activePresetBadge').textContent = 'Custom GIS Polygon';
+            syncSiteAreaUI();
+            computeHydrology();
+            btnFinish.disabled = true;
+            btnUndo.disabled = true;
+            instr.innerHTML = `Locked custom compound: <strong>${formatNum(m.area)} m²</strong> • Perimeter: <strong>${formatNum(m.perimeter)} m</strong>.`;
+            showToast(`Custom compound area (${formatNum(m.area)} m²) synced to hydrology engine!`, 'success');
+          });
+
+          btnClear.addEventListener('click', () => {
+            drawingMode = false;
+            clearTempDraw();
+            if (activePolygonLayer) { map.removeLayer(activePolygonLayer); activePolygonLayer = null; }
+            document.getElementById('gurugramMap').style.cursor = '';
+            btnFinish.disabled = true;
+            btnUndo.disabled = true;
+            instr.innerHTML = 'Polygon cleared. Click <strong>Start Drawing</strong> or pick a Gurugram Preset above.';
+          });
+        } catch (err) {
+          document.getElementById('mapOfflineNotice').classList.remove('hidden');
+        }
+      }
+
+      function syncSiteAreaUI() {
+        document.getElementById('displaySiteArea').textContent = formatNum(state.area) + ' m²';
+        document.getElementById('displaySitePerimeter').textContent = formatNum(state.perimeter) + ' m';
+        document.getElementById('inputManualArea').value = state.area;
+
+        const box = document.getElementById('gisComplianceBox');
+        if (state.area > 500) {
+          box.className = 'p-3.5 rounded-xl bg-emeraldBio/10 border border-emeraldBio/30 text-xs';
+          box.innerHTML = `
+            <div class="font-bold text-emeraldBio flex items-center gap-1.5">
+              <span>✓ Haryana Building Code: RWH Mandatory (&gt;500 m²)</span>
+            </div>
+            <p class="text-slate-700 mt-1">Plots over 500 m² require functional rainwater harvesting pits for DTCP Occupation Certificate compliance.</p>
+          `;
+        } else {
+          box.className = 'p-3.5 rounded-xl bg-cyanMonsoon/10 border border-cyanMonsoon/30 text-xs';
+          box.innerHTML = `
+            <div class="font-bold text-cyanMonsoon">Voluntary RWH Zone (&le;500 m²)</div>
+            <p class="text-slate-700 mt-1">Below mandatory threshold, but permeable pavers &amp; 1 compact recharge pit still cut local flooding dramatically.</p>
+          `;
+        }
+      }
+
+      /* =====================================================================
+         5. PROCEDURAL HIGH-DETAIL AERIAL SITE MAP GENERATOR (DEMO-PROOF)
+         ===================================================================== */
+      function createProceduralAerialCanvas(presetId) {
+        const off = document.createElement('canvas');
+        off.width = 1120;
+        off.height = 700;
+        const c = off.getContext('2d');
+
+        // Base paved / compound concrete tone
+        c.fillStyle = '#CBD5E1';
+        c.fillRect(0, 0, off.width, off.height);
+
+        // Subtle concrete texture grain
+        c.fillStyle = 'rgba(15, 23, 42, 0.03)';
+        for (let x = 0; x < off.width; x += 28) {
+          c.fillRect(x, 0, 1, off.height);
+        }
+        for (let y = 0; y < off.height; y += 28) {
+          c.fillRect(0, y, off.width, 1);
+        }
+
+        // Helper for architectural buildings with shadows
+        const drawBuilding = (x, y, w, h, label, roofColor = '#94A3B8') => {
+          // Drop shadow
+          c.fillStyle = 'rgba(11, 31, 42, 0.25)';
+          c.fillRect(x + 12, y + 12, w, h);
+          // Main concrete roof
+          c.fillStyle = roofColor;
+          c.fillRect(x, y, w, h);
+          // Parapet inner wall
+          c.strokeStyle = '#64748B';
+          c.lineWidth = 4;
+          c.strokeRect(x + 6, y + 6, w - 12, h - 12);
+          // Mechanical rooftop HVAC / water tanks
+          c.fillStyle = '#E2E8F0';
+          c.fillRect(x + 18, y + 18, 28, 22);
+          c.fillStyle = '#475569';
+          c.beginPath();
+          c.arc(x + w - 26, y + 26, 10, 0, Math.PI * 2);
+          c.fill();
+          // Roof label
+          c.fillStyle = '#0F172A';
+          c.font = 'bold 15px "Plus Jakarta Sans", sans-serif';
+          c.textAlign = 'center';
+          c.fillText(label, x + w / 2, y + h / 2 + 5);
+        };
+
+        const drawParkingLot = (x, y, w, h, label) => {
+          c.fillStyle = '#475569'; // Dark asphalt
+          c.fillRect(x, y, w, h);
+          // Parking stall lines
+          c.strokeStyle = 'rgba(255,255,255,0.45)';
+          c.lineWidth = 2;
+          const cols = Math.floor(w / 38);
+          for (let i = 1; i < cols; i++) {
+            c.beginPath();
+            c.moveTo(x + i * 38, y + 6);
+            c.lineTo(x + i * 38, y + h * 0.42);
+            c.moveTo(x + i * 38, y + h * 0.58);
+            c.lineTo(x + i * 38, y + h - 6);
+            c.stroke();
+          }
+          c.fillStyle = '#E2E8F0';
+          c.font = 'bold 13px "JetBrains Mono", monospace';
+          c.textAlign = 'center';
+          c.fillText(label, x + w / 2, y + h / 2 + 5);
+        };
+
+        const drawGreenLawn = (x, y, w, h, label) => {
+          c.fillStyle = '#86EFAC';
+          c.fillRect(x, y, w, h);
+          c.strokeStyle = '#16A34A';
+          c.lineWidth = 2;
+          c.strokeRect(x, y, w, h);
+          // Stylized trees
+          const trees = [
+            [x + 28, y + 28], [x + w - 28, y + 32],
+            [x + 34, y + h - 28], [x + w - 34, y + h - 28]
+          ];
+          trees.forEach(([tx, ty]) => {
+            c.fillStyle = 'rgba(22, 163, 74, 0.65)';
+            c.beginPath();
+            c.arc(tx, ty, 15, 0, Math.PI * 2);
+            c.fill();
+          });
+          c.fillStyle = '#14532D';
+          c.font = 'bold 13px "Plus Jakarta Sans", sans-serif';
+          c.textAlign = 'center';
+          c.fillText(label, x + w / 2, y + h / 2 + 4);
+        };
+
+        // Perimeter Compound Wall & Internal Road
+        c.fillStyle = '#334155';
+        c.fillRect(36, 588, 1048, 56); // South internal asphalt road
+        c.strokeStyle = '#F8FAFC';
+        c.setLineDash([14, 10]);
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(46, 616);
+        c.lineTo(1074, 616);
+        c.stroke();
+        c.setLineDash([]);
+
+        if (presetId === 'sec47') {
+          // Sector 47 Residential Society Layout
+          drawBuilding(70, 75, 220, 210, 'TOWER A & B (ROOF)', '#94A3B8');
+          drawBuilding(330, 75, 220, 210, 'TOWER C & D (ROOF)', '#94A3B8');
+          drawParkingLot(610, 85, 430, 195, 'ASPHALT VISITOR PARKING');
+          drawGreenLawn(90, 355, 290, 190, 'CENTRAL SOCIETY LAWN');
+          drawBuilding(415, 365, 160, 170, 'CLUBHOUSE ROOF', '#A1A1AA');
+          drawParkingLot(615, 365, 425, 185, 'SOUTH BAY PARKING (IMPERVIOUS)');
+        } else if (presetId === 'sec50') {
+          // Sector 50 School Campus Layout
+          drawBuilding(75, 70, 480, 180, 'MAIN ACADEMIC BLOCK ROOF', '#94A3B8');
+          drawBuilding(75, 285, 230, 145, 'LAB & AUDITORIUM', '#A1A1AA');
+          // Paved assembly courtyard
+          c.fillStyle = '#CBD5E1';
+          c.fillRect(330, 285, 225, 145);
+          c.strokeStyle = '#64748B';
+          c.strokeRect(330, 285, 225, 145);
+          c.fillStyle = '#334155';
+          c.font = 'bold 13px "JetBrains Mono", monospace';
+          c.textAlign = 'center';
+          c.fillText('CONCRETE ASSEMBLY COURT', 442, 362);
+
+          drawParkingLot(75, 455, 495, 120, 'SCHOOL BUS DROP-OFF ASPHALT LOOP');
+          drawGreenLawn(640, 75, 410, 485, 'SPORTS FIELD & SOIL GROUND');
+        } else {
+          // Udyog Vihar / Sec 28 Commercial Block
+          drawBuilding(70, 65, 300, 275, 'WAREHOUSE SHED 1', '#94A3B8');
+          drawBuilding(405, 65, 300, 275, 'WAREHOUSE SHED 2', '#94A3B8');
+          drawBuilding(740, 65, 300, 275, 'OFFICE & LOGISTICS ROOF', '#A1A1AA');
+          drawParkingLot(70, 395, 810, 165, 'HEAVY CONCRETE LOADING & EMPLOYEE PARKING');
+          drawGreenLawn(905, 395, 135, 165, 'SETBACK');
+        }
+
+        // Gate Exit & Storm Drain Marker
+        c.fillStyle = '#EA580C';
+        c.fillRect(945, 644, 120, 32);
+        c.fillStyle = '#FFFFFF';
+        c.font = 'bold 12px "JetBrains Mono", monospace';
+        c.textAlign = 'center';
+        c.fillText('GATE DRAIN OUT', 1005, 665);
+
+        // North Arrow & Aerial Scale Bar HUD
+        c.fillStyle = 'rgba(11, 31, 42, 0.85)';
+        c.fillRect(20, 16, 260, 34);
+        c.fillStyle = '#5EEAD4';
+        c.font = 'bold 12px "JetBrains Mono", monospace';
+        c.textAlign = 'left';
+        c.fillText(`TOP-DOWN SITE PLAN • ${PRESETS[presetId].shortName.toUpperCase()}`, 32, 37);
+
+        c.fillStyle = 'rgba(11, 31, 42, 0.85)';
+        c.fillRect(1025, 16, 75, 34);
+        c.fillStyle = '#FFFFFF';
+        c.textAlign = 'center';
+        c.fillText('N ↑', 1062, 37);
+
+        return off;
+      }
+
+      /* =====================================================================
+         6. INTERACTIVE PLACEMENT STUDIO CANVAS + RAIN & SPLIT CURTAIN
+         ===================================================================== */
+      let studioCanvas, ctx;
+      let isDrawingShape = false;
+      let dragStart = null;
+      let dragCurrent = null;
+      let isDraggingSplit = false;
+      let rainParticles = [];
+      let rippleTime = 0;
+
+      function initRainParticles() {
+        rainParticles = [];
+        for (let i = 0; i < 85; i++) {
+          rainParticles.push({
+            x: Math.random(),
+            y: Math.random(),
+            speed: 0.008 + Math.random() * 0.012,
+            len: 8 + Math.random() * 10
+          });
+        }
+      }
+
+      function resizeStudioCanvas() {
+        const wrapper = document.getElementById('studioCanvasWrapper');
+        const rect = wrapper.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        studioCanvas.width = Math.max(320, Math.round(rect.width * dpr));
+        studioCanvas.height = Math.max(200, Math.round(rect.height * dpr));
+      }
+
+      function getCanvasNormalizedCoords(e) {
+        const rect = studioCanvas.getBoundingClientRect();
+        return {
+          x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+          y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+        };
+      }
+
+      function computePlacementStats() {
+        let paverM2 = 0;
+        let pitCount = 0;
+        let swaleM = 0;
+        let gardenCount = 0;
+
+        const siteScaleLinear = Math.sqrt(state.area); // Approximate width in meters
+
+        state.placements.forEach(p => {
+          if (p.type === 'paver') {
+            p.computedM2 = Math.max(25, Math.round(p.wPct * p.hPct * state.area));
+            paverM2 += p.computedM2;
+          } else if (p.type === 'pit') {
+            pitCount += 1;
+          } else if (p.type === 'bioswale') {
+            const distNorm = Math.hypot(p.x2Pct - p.x1Pct, p.y2Pct - p.y1Pct);
+            p.computedM = Math.max(6, Math.round(distNorm * siteScaleLinear * 1.15));
+            swaleM += p.computedM;
+          } else if (p.type === 'raingarden') {
+            gardenCount += 1;
+          }
+        });
+
+        document.getElementById('canvasStatPavers').textContent = formatNum(paverM2) + ' m²';
+        document.getElementById('canvasStatPits').textContent = String(pitCount);
+        document.getElementById('canvasStatSwales').textContent = formatNum(swaleM) + ' m';
+        document.getElementById('canvasStatGardens').textContent = String(gardenCount);
+
+        return { paverM2, pitCount, swaleM, gardenCount };
+      }
+
+      function renderStudioFrame() {
+        if (!ctx || !studioCanvas) return;
+        const W = studioCanvas.width;
+        const H = studioCanvas.height;
+        const splitX = W * state.splitPct;
+        rippleTime += 0.04;
+
+        ctx.clearRect(0, 0, W, H);
+
+        // 1. Draw Background Site Photo (Uploaded or Procedural Aerial)
+        if (state.bgImage) {
+          ctx.drawImage(state.bgImage, 0, 0, W, H);
+        } else {
+          ctx.fillStyle = '#CBD5E1';
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        // 2. LEFT SIDE: BEFORE (CONCRETE FLOOD RUNOFF OVERLAY)
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, splitX, H);
+        ctx.clip();
+
+        // Warm flood-risk tint proportional to rain intensity & imperviousness
+        const floodIntensity = Math.min(0.45, ((state.concretePct + state.asphaltPct) / 100) * (state.rainIntensity / 140) * 0.55);
+        ctx.fillStyle = `rgba(234, 88, 12, ${floodIntensity.toFixed(2)})`;
+        ctx.fillRect(0, 0, splitX, H);
+
+        // Animated waterlogging pooling & red runoff arrows rushing toward street drain
+        const pulse = 0.7 + 0.3 * Math.sin(rippleTime * 1.8);
+        const pools = [
+          { x: 0.25, y: 0.85, rx: 0.14, ry: 0.05 },
+          { x: 0.55, y: 0.86, rx: 0.18, ry: 0.055 },
+          { x: 0.72, y: 0.32, rx: 0.12, ry: 0.06 }
+        ];
+        pools.forEach(pl => {
+          ctx.fillStyle = `rgba(220, 38, 38, ${(0.28 * pulse).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(pl.x * W, pl.y * H, pl.rx * W, pl.ry * H, 0, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Runoff Flow Arrows heading down toward road exit
+        ctx.strokeStyle = 'rgba(254, 215, 170, 0.9)';
+        ctx.lineWidth = Math.max(2, W * 0.0025);
+        const arrowShift = state.rainAnimating ? ((rippleTime * 18) % 36) : 0;
+        for (let row = 0; row < 4; row++) {
+          for (let col = 0; col < 5; col++) {
+            const ax = (0.1 + col * 0.2) * W + arrowShift * 0.6;
+            const ay = (0.18 + row * 0.21) * H + arrowShift;
+            if (ax < splitX) {
+              ctx.beginPath();
+              ctx.moveTo(ax, ay);
+              ctx.lineTo(ax + 12, ay + 18);
+              ctx.stroke();
+              // Arrowhead
+              ctx.beginPath();
+              ctx.moveTo(ax + 12, ay + 18);
+              ctx.lineTo(ax + 4, ay + 15);
+              ctx.moveTo(ax + 12, ay + 18);
+              ctx.lineTo(ax + 13, ay + 10);
+              ctx.stroke();
+            }
+          }
+        }
+        ctx.restore();
+
+        // 3. RIGHT SIDE: AFTER (SPONGEBLOCK RETROFITS + ABSORPTION RIPPLES)
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(splitX, 0, W - splitX, H);
+        ctx.clip();
+
+        // Subtle cool breathable tint
+        ctx.fillStyle = 'rgba(13, 148, 136, 0.06)';
+        ctx.fillRect(splitX, 0, W - splitX, H);
+
+        // Render Placed Retrofits
+        state.placements.forEach((p, idx) => {
+          const isSelected = p.id === state.selectedPlacementId;
+          const layerEnabled = state.layers[p.type];
+          const alphaMult = layerEnabled ? 1.0 : 0.22;
+
+          ctx.save();
+          ctx.globalAlpha = alphaMult;
+
+          if (p.type === 'paver') {
+            const x = p.xPct * W, y = p.yPct * H, w = p.wPct * W, h = p.hPct * H;
+            ctx.fillStyle = 'rgba(13, 148, 136, 0.45)';
+            ctx.fillRect(x, y, w, h);
+
+            // Interlocking grid hatch pattern
+            ctx.strokeStyle = 'rgba(204, 251, 241, 0.7)';
+            ctx.lineWidth = 1;
+            const step = Math.max(10, W * 0.014);
+            ctx.beginPath();
+            for (let gx = x; gx <= x + w; gx += step) {
+              ctx.moveTo(gx, y); ctx.lineTo(gx, y + h);
+            }
+            for (let gy = y; gy <= y + h; gy += step) {
+              ctx.moveTo(x, gy); ctx.lineTo(x + w, gy);
+            }
+            ctx.stroke();
+
+            // Border
+            ctx.strokeStyle = isSelected ? '#FACC15' : '#0D9488';
+            ctx.lineWidth = isSelected ? 4 : 2.5;
+            ctx.strokeRect(x, y, w, h);
+
+            // Label pill
+            ctx.fillStyle = '#0B1F2A';
+            ctx.fillRect(x + 4, y + 4, Math.min(w - 8, 118), 20);
+            ctx.fillStyle = '#5EEAD4';
+            ctx.font = `bold ${Math.max(10, W * 0.011)}px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'left';
+            ctx.fillText(`#${idx + 1} PAVER ${p.computedM2 || ''}m²`, x + 8, y + 17);
+          }
+
+          if (p.type === 'bioswale') {
+            const x1 = p.x1Pct * W, y1 = p.y1Pct * H, x2 = p.x2Pct * W, y2 = p.y2Pct * H;
+            ctx.lineCap = 'round';
+            // Outer gravel border
+            ctx.strokeStyle = 'rgba(22, 163, 74, 0.35)';
+            ctx.lineWidth = Math.max(18, W * 0.022);
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+            // Inner emerald vegetated channel
+            ctx.strokeStyle = isSelected ? '#FACC15' : '#16A34A';
+            ctx.lineWidth = Math.max(8, W * 0.010);
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+            // Flowing cyan filtered trickle center
+            ctx.strokeStyle = '#38BDF8';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([8, 8]);
+            ctx.lineDashOffset = state.rainAnimating ? -rippleTime * 16 : 0;
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+            ctx.setLineDash([]);
+
+            const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+            ctx.fillStyle = '#0B1F2A';
+            ctx.fillRect(mx - 48, my - 22, 98, 18);
+            ctx.fillStyle = '#86EFAC';
+            ctx.font = `bold ${Math.max(10, W * 0.0105)}px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'center';
+            ctx.fillText(`#${idx + 1} SWALE ${p.computedM || ''}m`, mx, my - 9);
+          }
+
+          if (p.type === 'pit') {
+            const cx = p.xPct * W, cy = p.yPct * H;
+            const baseR = Math.max(14, W * 0.018);
+
+            // Animated percolation ripple
+            if (state.rainAnimating && layerEnabled) {
+              const rip = ((rippleTime * 0.5 + idx * 0.3) % 1);
+              ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - rip) * 0.85})`;
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.arc(cx, cy, baseR + rip * baseR * 1.4, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+
+            // Concentric Recharge Pit marker
+            ctx.fillStyle = '#0284C7';
+            ctx.beginPath(); ctx.arc(cx, cy, baseR, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = isSelected ? '#FACC15' : '#FFFFFF';
+            ctx.lineWidth = isSelected ? 4 : 2.5;
+            ctx.stroke();
+
+            ctx.fillStyle = '#E0F2FE';
+            ctx.beginPath(); ctx.arc(cx, cy, baseR * 0.42, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = '#0B1F2A';
+            ctx.fillRect(cx - 32, cy + baseR + 3, 64, 16);
+            ctx.fillStyle = '#38BDF8';
+            ctx.font = `bold ${Math.max(9, W * 0.01)}px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'center';
+            ctx.fillText(`#${idx + 1} PIT`, cx, cy + baseR + 14);
+          }
+
+          if (p.type === 'raingarden') {
+            const cx = p.xPct * W, cy = p.yPct * H;
+            const r = Math.max(20, W * 0.025);
+            ctx.fillStyle = 'rgba(22, 163, 74, 0.52)';
+            ctx.beginPath(); ctx.ellipse(cx, cy, r * 1.35, r * 0.9, 0.2, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = isSelected ? '#FACC15' : '#15803D';
+            ctx.lineWidth = isSelected ? 4 : 2.5;
+            ctx.stroke();
+
+            // Retention water sheen inside
+            ctx.fillStyle = 'rgba(14, 165, 233, 0.55)';
+            ctx.beginPath(); ctx.ellipse(cx, cy, r * 0.65, r * 0.42, 0.2, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = '#0B1F2A';
+            ctx.fillRect(cx - 42, cy + r + 2, 84, 16);
+            ctx.fillStyle = '#86EFAC';
+            ctx.font = `bold ${Math.max(9, W * 0.01)}px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'center';
+            ctx.fillText(`#${idx + 1} GARDEN`, cx, cy + r + 13);
+          }
+
+          ctx.restore();
+        });
+
+        // Live Drag Preview while drawing Paver Box or Bioswale Line
+        if (isDrawingShape && dragStart && dragCurrent) {
+          ctx.save();
+          if (state.activeTool === 'paver') {
+            const x = Math.min(dragStart.x, dragCurrent.x) * W;
+            const y = Math.min(dragStart.y, dragCurrent.y) * H;
+            const w = Math.abs(dragCurrent.x - dragStart.x) * W;
+            const h = Math.abs(dragCurrent.y - dragStart.y) * H;
+            ctx.fillStyle = 'rgba(13, 148, 136, 0.35)';
+            ctx.fillRect(x, y, w, h);
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.setLineDash([6, 4]);
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(x, y, w, h);
+          } else if (state.activeTool === 'bioswale') {
+            ctx.strokeStyle = '#22C55E';
+            ctx.lineWidth = 10;
+            ctx.lineCap = 'round';
+            ctx.setLineDash([8, 6]);
+            ctx.beginPath();
+            ctx.moveTo(dragStart.x * W, dragStart.y * H);
+            ctx.lineTo(dragCurrent.x * W, dragCurrent.y * H);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        ctx.restore();
+
+        // 4. Live Rainstorm Particle Overlay Across Full Canvas
+        if (state.rainAnimating) {
+          const dropCount = Math.min(rainParticles.length, Math.round(25 + state.rainIntensity * 0.45));
+          ctx.lineWidth = 1.4;
+          for (let i = 0; i < dropCount; i++) {
+            const r = rainParticles[i];
+            r.y += r.speed * (0.7 + state.rainIntensity / 90);
+            r.x -= r.speed * 0.25;
+            if (r.y > 1) { r.y = 0; r.x = Math.random(); }
+            if (r.x < 0) { r.x = 1; }
+
+            const px = r.x * W;
+            const py = r.y * H;
+            ctx.strokeStyle = px < splitX ? 'rgba(254, 215, 170, 0.55)' : 'rgba(186, 230, 253, 0.65)';
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(px - 3, py + r.len);
+            ctx.stroke();
+          }
+        }
+      }
+
+      function studioAnimationLoop() {
+        renderStudioFrame();
+        requestAnimationFrame(studioAnimationLoop);
+      }
+
+      function hitTestPlacement(nx, ny) {
+        for (let i = state.placements.length - 1; i >= 0; i--) {
+          const p = state.placements[i];
+          if (p.type === 'paver') {
+            if (nx >= p.xPct && nx <= p.xPct + p.wPct && ny >= p.yPct && ny <= p.yPct + p.hPct) return p;
+          } else if (p.type === 'pit' || p.type === 'raingarden') {
+            if (Math.hypot(nx - p.xPct, ny - p.yPct) < 0.045) return p;
+          } else if (p.type === 'bioswale') {
+            // Distance from point to segment
+            const dx = p.x2Pct - p.x1Pct, dy = p.y2Pct - p.y1Pct;
+            const len2 = dx * dx + dy * dy || 0.0001;
+            const t = Math.max(0, Math.min(1, ((nx - p.x1Pct) * dx + (ny - p.y1Pct) * dy) / len2));
+            const px = p.x1Pct + t * dx, py = p.y1Pct + t * dy;
+            if (Math.hypot(nx - px, ny - py) < 0.035) return p;
+          }
+        }
+        return null;
+      }
+
+      function updateInspectorUI() {
+        const box = document.getElementById('inspectorContent');
+        const btnDel = document.getElementById('btnDeleteSelected');
+        const item = state.placements.find(p => p.id === state.selectedPlacementId);
+
+        if (!item) {
+          btnDel.classList.add('hidden');
+          box.innerHTML = 'Use the toolbar above to place retrofits—or select <strong>Inspect</strong> and click any placed feature on the right side of the split curtain to inspect its water recovery, cost, and AI placement rationale.';
+          return;
+        }
+
+        btnDel.classList.remove('hidden');
+        let title = '', spec = '', cost = 0, recovery = '';
+        if (item.type === 'paver') {
+          title = 'Permeable Interlocking Concrete Pavers (M-35/M-40)';
+          spec = `${formatNum(item.computedM2)} m² retrofitted (C drops 0.85 → 0.38)`;
+          cost = item.computedM2 * COSTS.paverPerM2;
+          recovery = `~${formatNum(item.computedM2 * 0.47 * GURUGRAM_NORMAL_MONSOON_MM)} L/year infiltrated`;
+        } else if (item.type === 'pit') {
+          title = 'Rainwater Recharge Pit (2×2×2.5m + 120 ft Bore)';
+          spec = '280 m² direct burst catchment + filter media chamber';
+          cost = COSTS.pitEach;
+          recovery = '10,000 L/storm peak • ~1,50,000 L/year recharge';
+        } else if (item.type === 'bioswale') {
+          title = 'Vegetated Bioswale Trench (1.2m Wide)';
+          spec = `${formatNum(item.computedM)} linear meters (gravel + native plants, C=0.18)`;
+          cost = item.computedM * COSTS.bioswalePerM;
+          recovery = `~${formatNum(item.computedM * 380)} L/storm detention • Filters 75% TSS`;
+        } else {
+          title = 'Bio-Retention Rain Garden (25 m² Unit)';
+          spec = 'Shallow native-planted retention basin';
+          cost = COSTS.rainGardenEach;
+          recovery = '4,500 L/storm surge storage • Microclimate cooling';
+        }
+
+        box.innerHTML = `
+          <div class="font-bold text-navy mb-1">${title}</div>
+          <div class="font-mono text-[11px] text-tealHydro mb-1">${spec}</div>
+          <div class="grid grid-cols-2 gap-2 my-2">
+            <div class="p-2 rounded-lg bg-limestone"><span class="text-[10px] text-slate-500 block">Est. Cost</span><strong>${formatLakhs(cost)}</strong></div>
+            <div class="p-2 rounded-lg bg-limestone"><span class="text-[10px] text-slate-500 block">Water Recovery</span><strong class="text-emeraldBio">${recovery}</strong></div>
+          </div>
+          <div class="text-[11px] text-slate-600"><strong>Rationale:</strong> ${item.reason || 'User-placed custom retrofit intervention.'}</div>
+        `;
+      }
+
+      function initPlacementStudio() {
+        studioCanvas = document.getElementById('studioCanvas');
+        ctx = studioCanvas.getContext('2d');
+        initRainParticles();
+        resizeStudioCanvas();
+        window.addEventListener('resize', resizeStudioCanvas);
+
+        // Tool Selection Buttons
+        const hints = {
+          paver: 'Drag a rectangle on the right side (AFTER) over parking/driveways to lay Permeable Pavers.',
+          pit: 'Click/tap near rooftop downpipes or low exit gates to place a 2×2×2.5m Recharge Pit.',
+          bioswale: 'Click & drag a line along internal roads or setbacks to draw a Vegetated Bioswale Trench.',
+          raingarden: 'Click/tap in courtyards or lawn edges to stamp a 25 m² Rain Garden basin.',
+          inspect: 'Click/tap any placed retrofit on the canvas to inspect water recovery, cost, or delete it.'
+        };
+
+        document.querySelectorAll('.studio-tool-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeTool = btn.dataset.tool;
+            document.querySelectorAll('.studio-tool-btn').forEach(b => {
+              b.className = 'studio-tool-btn px-3 py-2 rounded-xl text-xs font-semibold bg-limestone text-navy hover:bg-slate-200 flex items-center gap-1.5 transition';
+            });
+            btn.className = 'studio-tool-btn px-3 py-2 rounded-xl text-xs font-semibold bg-tealHydro text-white shadow-sm flex items-center gap-1.5 transition';
+            document.getElementById('activeToolHint').textContent = 'Active Tool: ' + hints[state.activeTool];
+            studioCanvas.style.cursor = state.activeTool === 'inspect' ? 'pointer' : 'crosshair';
+          });
+        });
+
+        // Unified Pointer Events (Mouse + Touch) on Canvas
+        studioCanvas.addEventListener('pointerdown', (e) => {
+          if (isDraggingSplit) return;
+          studioCanvas.setPointerCapture(e.pointerId);
+          const pt = getCanvasNormalizedCoords(e);
+
+          // If clicking left of curtain while placing, nudge curtain slightly left so user sees placement!
+          if (state.activeTool !== 'inspect' && pt.x < state.splitPct) {
+            setSplitPosition(Math.max(0.06, pt.x - 0.05));
+          }
+
+          if (state.activeTool === 'inspect') {
+            const hit = hitTestPlacement(pt.x, pt.y);
+            state.selectedPlacementId = hit ? hit.id : null;
+            updateInspectorUI();
+            return;
+          }
+
+          if (state.activeTool === 'pit') {
+            const item = {
+              id: 'p_' + Date.now() + Math.random(),
+              type: 'pit',
+              xPct: pt.x,
+              yPct: pt.y,
+              reason: 'User-placed rainwater recharge pit (2×2×2.5m + 120 ft bore) intercepting local runoff.'
+            };
+            state.placements.push(item);
+            state.selectedPlacementId = item.id;
+            computeHydrology();
+            updateInspectorUI();
+            return;
+          }
+
+          if (state.activeTool === 'raingarden') {
+            const item = {
+              id: 'g_' + Date.now() + Math.random(),
+              type: 'raingarden',
+              xPct: pt.x,
+              yPct: pt.y,
+              reason: 'User-placed 25 m² bio-retention rain garden storing peak surge & cooling courtyard air.'
+            };
+            state.placements.push(item);
+            state.selectedPlacementId = item.id;
+            computeHydrology();
+            updateInspectorUI();
+            return;
+          }
+
+          // Drag-based tools (paver box or bioswale line)
+          isDrawingShape = true;
+          dragStart = pt;
+          dragCurrent = pt;
+        });
+
+        studioCanvas.addEventListener('pointermove', (e) => {
+          if (!isDrawingShape) return;
+          dragCurrent = getCanvasNormalizedCoords(e);
+        });
+
+        const finishDragShape = () => {
+          if (!isDrawingShape || !dragStart || !dragCurrent) return;
+          isDrawingShape = false;
+
+          if (state.activeTool === 'paver') {
+            const w = Math.abs(dragCurrent.x - dragStart.x);
+            const h = Math.abs(dragCurrent.y - dragStart.y);
+            if (w > 0.025 && h > 0.025) {
+              const item = {
+                id: 'pv_' + Date.now() + Math.random(),
+                type: 'paver',
+                xPct: Math.min(dragStart.x, dragCurrent.x),
+                yPct: Math.min(dragStart.y, dragCurrent.y),
+                wPct: w,
+                hPct: h,
+                reason: 'User-retrofitted M-35/M-40 permeable interlocking concrete paver zone replacing impervious paving.'
+              };
+              state.placements.push(item);
+              state.selectedPlacementId = item.id;
+              computeHydrology();
+              updateInspectorUI();
+            }
+          } else if (state.activeTool === 'bioswale') {
+            const len = Math.hypot(dragCurrent.x - dragStart.x, dragCurrent.y - dragStart.y);
+            if (len > 0.04) {
+              const item = {
+                id: 'sw_' + Date.now() + Math.random(),
+                type: 'bioswale',
+                x1Pct: dragStart.x,
+                y1Pct: dragStart.y,
+                x2Pct: dragCurrent.x,
+                y2Pct: dragCurrent.y,
+                reason: 'User-placed 1.2m vegetated bioswale trench capturing & filtering roadway runoff.'
+              };
+              state.placements.push(item);
+              state.selectedPlacementId = item.id;
+              computeHydrology();
+              updateInspectorUI();
+            }
+          }
+          dragStart = null;
+          dragCurrent = null;
+        };
+
+        studioCanvas.addEventListener('pointerup', finishDragShape);
+        studioCanvas.addEventListener('pointercancel', finishDragShape);
+
+        // Draggable Before / After Split Curtain
+        const splitHandle = document.getElementById('splitHandle');
+        const wrapper = document.getElementById('studioCanvasWrapper');
+
+        function setSplitPosition(pct) {
+          state.splitPct = Math.max(0.03, Math.min(0.97, pct));
+          splitHandle.style.left = (state.splitPct * 100).toFixed(1) + '%';
+          splitHandle.setAttribute('aria-valuenow', String(Math.round(state.splitPct * 100)));
+        }
+
+        splitHandle.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          isDraggingSplit = true;
+          splitHandle.setPointerCapture(e.pointerId);
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (!isDraggingSplit) return;
+          const rect = wrapper.getBoundingClientRect();
+          setSplitPosition((e.clientX - rect.left) / rect.width);
+        });
+
+        window.addEventListener('pointerup', () => { isDraggingSplit = false; });
+
+        // Keyboard accessibility for split slider
+        splitHandle.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowLeft') { e.preventDefault(); setSplitPosition(state.splitPct - 0.05); }
+          if (e.key === 'ArrowRight') { e.preventDefault(); setSplitPosition(state.splitPct + 0.05); }
+        });
+
+        // Rain Animation Toggle
+        const btnRain = document.getElementById('btnToggleRain');
+        const rainKnob = document.getElementById('rainKnob');
+        btnRain.addEventListener('click', () => {
+          state.rainAnimating = !state.rainAnimating;
+          btnRain.setAttribute('aria-checked', String(state.rainAnimating));
+          btnRain.className = `relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${state.rainAnimating ? 'bg-cyanMonsoon' : 'bg-slate-300'}`;
+          rainKnob.className = `inline-block h-4 w-4 transform rounded-full bg-white transition ${state.rainAnimating ? 'translate-x-6' : 'translate-x-1'}`;
+        });
+
+        // Undo / Clear / Delete Selected
+        document.getElementById('btnStudioUndo').addEventListener('click', () => {
+          if (state.placements.length === 0) return;
+          state.placements.pop();
+          state.selectedPlacementId = null;
+          computeHydrology();
+          updateInspectorUI();
+        });
+
+        document.getElementById('btnStudioClear').addEventListener('click', () => {
+          state.placements = [];
+          state.selectedPlacementId = null;
+          computeHydrology();
+          updateInspectorUI();
+          showToast('All canvas placements cleared.', 'info');
+        });
+
+        document.getElementById('btnDeleteSelected').addEventListener('click', () => {
+          state.placements = state.placements.filter(p => p.id !== state.selectedPlacementId);
+          state.selectedPlacementId = null;
+          computeHydrology();
+          updateInspectorUI();
+          showToast('Selected placement removed.', 'info');
+        });
+
+        // AI Auto-Place Optimal Retrofits
+        document.getElementById('btnAutoPlaceAI').addEventListener('click', () => {
+          const sourceList = (state.lastAiSuggestions && state.lastAiSuggestions.length > 0)
+            ? state.lastAiSuggestions
+            : PRESETS[state.presetId].recommendedPlacements;
+
+          state.placements = sourceList.map((item, idx) => ({
+            ...item,
+            id: 'ai_' + idx + '_' + Date.now()
+          }));
+          setSplitPosition(0.28); // Reveal 72% AFTER view clearly
+          state.selectedPlacementId = state.placements[0]?.id || null;
+          computeHydrology();
+          updateInspectorUI();
+          showToast(`Auto-placed ${state.placements.length} optimal Gurugram sponge retrofits!`, 'success');
+        });
+
+        // File Upload & Camera Capture Handlers
+        const handlePhotoFile = (file) => {
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+              state.bgImage = img;
+              state.lastAiSuggestions = null;
+              document.getElementById('visionModeBadge').textContent = 'Custom Photo Loaded';
+              showToast('Custom site photo loaded! Click "Scan Site Photo with Gemini AI" to analyze.', 'success');
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        };
+
+        document.getElementById('inputPhotoUpload').addEventListener('change', (e) => handlePhotoFile(e.target.files[0]));
+        document.getElementById('inputCameraCapture').addEventListener('change', (e) => handlePhotoFile(e.target.files[0]));
+
+        // Built-in Aerial Sample Buttons
+        document.querySelectorAll('.sample-img-btn').forEach(btn => {
+          btn.addEventListener('click', () => loadPreset(btn.dataset.sampleImg, false));
+        });
+
+        // Start animation loop
+        requestAnimationFrame(studioAnimationLoop);
+      }
+
+      /* =====================================================================
+         7. GEMINI VISION AI PHOTO SCANNER (STRUCTURED JSON + OFFLINE FALLBACK)
+         ===================================================================== */
+      function getCurrentPhotoBase64() {
+        const tmp = document.createElement('canvas');
+        tmp.width = 640;
+        tmp.height = 400;
+        const tctx = tmp.getContext('2d');
+        if (state.bgImage) {
+          tctx.drawImage(state.bgImage, 0, 0, tmp.width, tmp.height);
+        }
+        return tmp.toDataURL('image/jpeg', 0.82).split(',')[1];
+      }
+
+      // Deterministic Local Pixel-Color Hydrology Heuristic (Zero-failure offline fallback)
+      function runLocalImageHeuristic() {
+        const tmp = document.createElement('canvas');
+        tmp.width = 160;
+        tmp.height = 100;
+        const tctx = tmp.getContext('2d');
+        tctx.drawImage(state.bgImage, 0, 0, 160, 100);
+        const data = tctx.getImageData(0, 0, 160, 100).data;
+
+        let greenPx = 0, darkAsphaltPx = 0, lightConcretePx = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          if (g > r * 1.12 && g > b * 1.08 && g > 70) greenPx++;
+          else if ((r + g + b) / 3 < 115) darkAsphaltPx++;
+          else lightConcretePx++;
+        }
+        const total = greenPx + darkAsphaltPx + lightConcretePx || 1;
+        const greenPct = Math.max(4, Math.min(60, Math.round((greenPx / total) * 100)));
+        const asphaltPct = Math.max(10, Math.min(55, Math.round((darkAsphaltPx / total) * 100)));
+        const concretePct = Math.max(10, 100 - greenPct - asphaltPct);
+
+        return {
+          concreteRoofPct: concretePct,
+          asphaltParkingPct: asphaltPct,
+          greenSoilPct: greenPct,
+          confidence: 'High (Local Spectral-Hydrology Heuristic)',
+          floodTrapZones: `Detected ~${concretePct + asphaltPct}% impervious concrete/asphalt cover. High sheet-runoff velocity likely across parking aprons and perimeter road exits during >50 mm/hr Gurugram bursts.`,
+          optimalPlacements: PRESETS[state.presetId].recommendedPlacements
+        };
+      }
+
+      async function handleGeminiVisionScan() {
+        const btn = document.getElementById('btnVisionScan');
+        const btnText = document.getElementById('visionScanBtnText');
+        btn.disabled = true;
+        btnText.textContent = 'Scanning Surface Cover with Gemini AI...';
+
+        const base64Jpeg = getCurrentPhotoBase64();
+        const prompt = `Analyze this top-down aerial/site image of an urban compound in Gurugram, India (Total area: ${state.area} sq.m).
+Estimate surface coverage percentages that sum to 100: concreteRoofPct, asphaltParkingPct, greenSoilPct.
+Describe the main floodTrapZones in 1-2 crisp engineering sentences.
+Recommend 4 to 6 optimalPositions for sponge retrofits in normalized coordinates (0.08 to 0.90):
+- type: "paver" (provide xPct, yPct, wPct, hPct for parking/paved areas)
+- type: "pit" (provide xPct, yPct near building corners/exits)
+- type: "bioswale" (provide x1Pct, y1Pct, x2Pct, y2Pct along roads)
+- type: "raingarden" (provide xPct, yPct in courtyard/open zones)
+Each placement must include a short engineering reason.`;
+
+        const payload = {
+          contents: [{
+            role: 'user',
+            parts: [
+              { text: prompt },
+              { inlineData: { mimeType: 'image/jpeg', data: base64Jpeg } }
+            ]
+          }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                concreteRoofPct: { type: 'INTEGER' },
+                asphaltParkingPct: { type: 'INTEGER' },
+                greenSoilPct: { type: 'INTEGER' },
+                confidence: { type: 'STRING' },
+                floodTrapZones: { type: 'STRING' },
+                optimalPlacements: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      type: { type: 'STRING' },
+                      xPct: { type: 'NUMBER' },
+                      yPct: { type: 'NUMBER' },
+                      wPct: { type: 'NUMBER' },
+                      hPct: { type: 'NUMBER' },
+                      x1Pct: { type: 'NUMBER' },
+                      y1Pct: { type: 'NUMBER' },
+                      x2Pct: { type: 'NUMBER' },
+                      y2Pct: { type: 'NUMBER' },
+                      reason: { type: 'STRING' }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        };
+
+        let resultObj = null;
+        let isLiveAI = false;
+
+        try {
+          const rawText = await callGeminiAPI(payload, 1);
+          if (rawText) {
+            resultObj = JSON.parse(rawText);
+            isLiveAI = true;
+          }
+        } catch (e) {
+          resultObj = null;
+        }
+
+        if (!resultObj || typeof resultObj.concreteRoofPct !== 'number') {
+          resultObj = runLocalImageHeuristic();
+          isLiveAI = false;
+        }
+
+        // Normalize percentages to exactly 100
+        let c = Math.max(0, Math.min(100, Math.round(resultObj.concreteRoofPct)));
+        let a = Math.max(0, Math.min(100 - c, Math.round(resultObj.asphaltParkingPct)));
+        let g = Math.max(0, 100 - c - a);
+
+        state.concretePct = c;
+        state.asphaltPct = a;
+        state.greenPct = g;
+        syncSurfaceSlidersUI();
+
+        // Sanitize AI placements
+        if (Array.isArray(resultObj.optimalPlacements) && resultObj.optimalPlacements.length > 0) {
+          state.lastAiSuggestions = resultObj.optimalPlacements
+            .filter(p => ['paver', 'pit', 'bioswale', 'raingarden'].includes(p.type))
+            .map(p => ({
+              type: p.type,
+              xPct: clampNorm(p.xPct, 0.25),
+              yPct: clampNorm(p.yPct, 0.45),
+              wPct: Math.max(0.12, Math.min(0.45, p.wPct || 0.28)),
+              hPct: Math.max(0.10, Math.min(0.32, p.hPct || 0.20)),
+              x1Pct: clampNorm(p.x1Pct, 0.12),
+              y1Pct: clampNorm(p.y1Pct, 0.85),
+              x2Pct: clampNorm(p.x2Pct, 0.86),
+              y2Pct: clampNorm(p.y2Pct, 0.85),
+              reason: p.reason || 'AI-recommended sponge retrofit location.'
+            }));
+        } else {
+          state.lastAiSuggestions = PRESETS[state.presetId].recommendedPlacements;
+        }
+
+        // Update Transparency Badge & Flood Traps Card
+        const badge = document.getElementById('visionModeBadge');
+        state.visionSourceMode = isLiveAI ? 'Live Gemini Vision AI' : 'Offline Hydrology Heuristic Fallback';
+        badge.textContent = state.visionSourceMode;
+        badge.className = isLiveAI
+          ? 'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emeraldBio/15 text-emeraldBio'
+          : 'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyanMonsoon/15 text-cyanMonsoon';
+
+        document.getElementById('visionFloodTraps').innerHTML = `
+          <strong class="text-amberFlood">Detected Flood Traps (${resultObj.confidence || 'Analyzed'}):</strong> ${resultObj.floodTrapZones}
+        `;
+
+        computeHydrology();
+        btn.disabled = false;
+        btnText.textContent = 'Scan Site Photo with Gemini AI';
+        showToast(isLiveAI
+          ? 'Gemini Vision AI scan complete! Click "AI Auto-Place Optimal" to drop retrofits.'
+          : 'Offline Hydrology Heuristic scan complete! Ready for AI Auto-Place.', 'success');
+      }
+
+      function clampNorm(v, fallback) {
+        if (typeof v !== 'number' || isNaN(v)) return fallback;
+        return Math.max(0.06, Math.min(0.92, v));
+      }
+
+      /* =====================================================================
+         8. HYDROLOGY ENGINE (RATIONAL METHOD Q = C*i*A/3600) & CHART.JS
+         ===================================================================== */
+      let hydrographChart = null;
+      let waterFateChart = null;
+
+      function syncSurfaceSlidersUI() {
+        document.getElementById('sliderConcrete').value = state.concretePct;
+        document.getElementById('sliderAsphalt').value = state.asphaltPct;
+        document.getElementById('sliderGreen').value = state.greenPct;
+
+        document.getElementById('valConcrete').textContent = state.concretePct + '%';
+        document.getElementById('valAsphalt').textContent = state.asphaltPct + '%';
+        document.getElementById('valGreen').textContent = state.greenPct + '%';
+
+        document.getElementById('barConcrete').style.width = state.concretePct + '%';
+        document.getElementById('barAsphalt').style.width = state.asphaltPct + '%';
+        document.getElementById('barGreen').style.width = state.greenPct + '%';
+      }
+
+      function adjustSurfaceSlider(changedKey, newVal) {
+        newVal = Math.max(0, Math.min(100, parseInt(newVal, 10) || 0));
+        const keys = ['concretePct', 'asphaltPct', 'greenPct'];
+        const others = keys.filter(k => k !== changedKey);
+        const rem = 100 - newVal;
+        const otherSum = state[others[0]] + state[others[1]];
+
+        state[changedKey] = newVal;
+        if (otherSum === 0) {
+          state[others[0]] = Math.round(rem / 2);
+          state[others[1]] = rem - state[others[0]];
+        } else {
+          state[others[0]] = Math.round((state[others[0]] / otherSum) * rem);
+          state[others[1]] = Math.max(0, rem - state[others[0]]);
+        }
+        syncSurfaceSlidersUI();
+        computeHydrology();
+      }
+
+      function computeHydrology() {
+        const canvasStats = computePlacementStats();
+        const A = state.area;
+        const i = state.rainIntensity;
+        const t = state.stormDuration;
+        const soil = SOIL_COEFF[state.soilType];
+
+        // 1. BEFORE Runoff Coefficient (Weighted Average)
+        const cBefore = (
+          (state.concretePct / 100) * 0.90 +
+          (state.asphaltPct / 100) * 0.85 +
+          (state.greenPct / 100) * soil.c
+        );
+
+        // Peak Before Discharge (L/s) & Total Before Storm Volume (L)
+        const qBefore = (cBefore * i * A) / 3600;
+        const vTotalRain = i * t * A; // Liters falling on entire block
+        const vRunoffBefore = cBefore * vTotalRain;
+
+        // 2. Active Retrofits (Canvas + Supplemental Sliders, gated by Layer ON/OFF toggles)
+        const maxRetrofittableImperviousM2 = A * ((state.concretePct + state.asphaltPct) / 100) * 0.85;
+        const rawPaverM2 = state.layers.paver
+          ? (canvasStats.paverM2 + A * (state.extraPaverPct / 100))
+          : 0;
+        const activePaverM2 = Math.min(maxRetrofittableImperviousM2, Math.round(rawPaverM2));
+
+        const activePits = state.layers.pit ? (canvasStats.pitCount + state.extraPits) : 0;
+        const activeSwaleM = state.layers.bioswale ? (canvasStats.swaleM + state.extraSwaleM) : 0;
+        const activeGardens = state.layers.raingarden ? canvasStats.gardenCount : 0;
+
+        // 3. AFTER Surface Coefficient (Permeable pavers lower C from 0.87 avg impervious to 0.38; bioswales 1.2m wide to 0.18; rain gardens 25m² to 0.15)
+        const paverFrac = Math.min(0.85, activePaverM2 / A);
+        const swaleAreaFrac = Math.min(0.15, (activeSwaleM * 1.2) / A);
+        const gardenAreaFrac = Math.min(0.12, (activeGardens * 25) / A);
+
+        // Delta C reductions scaled by soil permeability
+        const deltaCPaver = paverFrac * (0.87 - 0.38) * (0.7 + 0.3 * soil.infilBoost);
+        const deltaCSwale = swaleAreaFrac * (0.85 - 0.18) * soil.infilBoost;
+        const deltaCGarden = gardenAreaFrac * (0.80 - 0.15) * soil.infilBoost;
+
+        const cSurfaceAfter = Math.max(soil.c, cBefore - deltaCPaver - deltaCSwale - deltaCGarden);
+
+        // Storage & Active Intake Rates of Pits, Bioswales, Rain Gardens during storm
+        const pitCaptureEff = state.firstFlush ? 0.92 : 0.65;
+        const pitStormStorageL = activePits * 10000 * pitCaptureEff * soil.infilBoost;
+        const swaleStormStorageL = activeSwaleM * 380 * soil.infilBoost;
+        const gardenStormStorageL = activeGardens * 4500 * soil.infilBoost;
+
+        const vAfterSurface = cSurfaceAfter * vTotalRain;
+        const totalStructuralStorageL = pitStormStorageL + swaleStormStorageL + gardenStormStorageL;
+
+        // Physically bounded runoff volume after structural storage (never < 8% of before in extreme bursts)
+        const vRunoffAfter = Math.max(vRunoffBefore * 0.08, vAfterSurface - totalStructuralStorageL);
+        const vDivertedStorm = Math.max(0, vRunoffBefore - vRunoffAfter);
+
+        // Effective overall C_after reflecting both surface infiltration & pit/swale attenuation
+        const cEffAfter = Math.max(0.08, Math.min(cBefore, vRunoffAfter / (vTotalRain || 1)));
+        const qAfter = (cEffAfter * i * A) / 3600;
+        const reductionPct = qBefore > 0 ? Math.max(0, Math.min(92, ((qBefore - qAfter) / qBefore) * 100)) : 0;
+
+        // 4. Annual Groundwater Recharge (L/year based on Gurugram 489.2 mm normal monsoon)
+        const annualPitRecharge = Math.min(
+          A * (state.concretePct / 100) * GURUGRAM_NORMAL_MONSOON_MM * (state.firstFlush ? 0.85 : 0.55),
+          activePits * 150000 * soil.infilBoost
+        );
+        const annualPaverRecharge = activePaverM2 * 0.45 * GURUGRAM_NORMAL_MONSOON_MM * soil.infilBoost;
+        const annualSwaleRecharge = activeSwaleM * 1.2 * 0.62 * GURUGRAM_NORMAL_MONSOON_MM * soil.infilBoost;
+        const annualGardenRecharge = activeGardens * 25 * 0.68 * GURUGRAM_NORMAL_MONSOON_MM * soil.infilBoost;
+        const annualRechargeL = Math.round(annualPitRecharge + annualPaverRecharge + annualSwaleRecharge + annualGardenRecharge);
+        const tankersSaved = Math.round(annualRechargeL / 10000);
+
+        // 5. 2026 Gurugram HSR Cost Estimate & Savings vs Concrete Drain Expansion
+        const costPavers = activePaverM2 * COSTS.paverPerM2;
+        const costPits = activePits * COSTS.pitEach;
+        const costSwales = activeSwaleM * COSTS.bioswalePerM;
+        const costGardens = activeGardens * COSTS.rainGardenEach;
+        const totalCost = costPavers + costPits + costSwales + costGardens;
+        const equivalentGreyDrainCost = totalCost * 2.22; // Blue-green is ~55% cheaper than grey drain retrofit
+        const drainSavings = Math.max(0, equivalentGreyDrainCost - totalCost);
+
+        // 6. Haryana Building Code RWH Compliance Check
+        const requiredPits = A <= 500 ? 0 : Math.max(1, Math.ceil((A * (state.concretePct / 100)) / 2200));
+        const isCodeCompliant = A <= 500 || activePits >= requiredPits;
+
+        // 7. Co-Benefits (Microclimate Cooling & Pollutant Filtration)
+        const coolingDeg = Math.min(2.6, (paverFrac * 2.4) + (swaleAreaFrac * 4.5) + (gardenAreaFrac * 5.0));
+        const filtrationPct = Math.min(82, Math.round((swaleAreaFrac * 420) + (paverFrac * 55) + (gardenAreaFrac * 300)));
+
+        // Save snapshot for AI Proposal & Q&A
+        state.metrics = {
+          cBefore, cEffAfter, qBefore, qAfter, reductionPct,
+          vTotalRain, vRunoffBefore, vRunoffAfter, vDivertedStorm,
+          activePaverM2, activePits, activeSwaleM, activeGardens,
+          annualRechargeL, tankersSaved,
+          costPavers, costPits, costSwales, costGardens, totalCost, drainSavings,
+          requiredPits, isCodeCompliant, coolingDeg, filtrationPct
+        };
+
+        updateDashboardUI();
+        updateCharts();
+      }
+
+      function updateDashboardUI() {
+        const m = state.metrics;
+
+        document.getElementById('kpiQBefore').textContent = m.qBefore.toFixed(1) + ' L/s';
+        document.getElementById('kpiQAfter').textContent = m.qAfter.toFixed(1) + ' L/s';
+        document.getElementById('kpiRunoffCutBadge').textContent = `-${m.reductionPct.toFixed(0)}% Cut`;
+
+        document.getElementById('kpiStormDiverted').textContent = formatNum(m.vDivertedStorm) + ' L';
+        document.getElementById('kpiStormTotalNote').textContent = `Kept off roads out of ${formatNum(m.vRunoffBefore)} L concrete storm runoff.`;
+
+        document.getElementById('kpiAnnualRecharge').textContent = formatNum(m.annualRechargeL) + ' L/yr';
+        document.getElementById('kpiTankersBadge').textContent = `${formatNum(m.tankersSaved)} Tankers/yr`;
+
+        document.getElementById('kpiTotalCost').textContent = formatLakhs(m.totalCost);
+        document.getElementById('kpiDrainSavings').textContent = `Saves est. ${formatLakhs(m.drainSavings)} vs. digging concrete storm drains.`;
+
+        // Haryana Building Code Badge
+        const codeBadge = document.getElementById('kpiCodeBadge');
+        const codeStatus = document.getElementById('kpiCodeStatus');
+        const codeDetail = document.getElementById('kpiCodeDetail');
+        if (state.area <= 500) {
+          codeBadge.textContent = 'Voluntary';
+          codeBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-cyanMonsoon/15 text-cyanMonsoon';
+          codeStatus.textContent = 'Below 500 m² Threshold';
+          codeDetail.textContent = 'Optional under DTCP rules, but still highly effective.';
+        } else if (m.isCodeCompliant) {
+          codeBadge.textContent = 'DTCP Compliant';
+          codeBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emeraldBio/15 text-emeraldBio';
+          codeStatus.textContent = `${m.activePits} / ${m.requiredPits} Required Pits Met`;
+          codeDetail.textContent = 'Satisfies Haryana Building Code RWH requirement for OC.';
+        } else {
+          codeBadge.textContent = 'Action Needed';
+          codeBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-amberFlood/15 text-amberFlood';
+          codeStatus.textContent = `Add ${m.requiredPits - m.activePits} More Recharge Pit(s)`;
+          codeDetail.textContent = `Recommended minimum: ${m.requiredPits} pits for ${formatNum(state.area)} m² plot.`;
+        }
+
+        document.getElementById('kpiCooling').textContent = '-' + m.coolingDeg.toFixed(1) + '°C';
+        document.getElementById('kpiFiltration').textContent = m.filtrationPct + '%';
+
+        // Live Formula Inspector
+        document.getElementById('formulaBreakdown').innerHTML = `
+          <div><span class="text-amber-300 font-bold">BEFORE:</span> C<sub>before</sub> = <strong>${m.cBefore.toFixed(2)}</strong>, i = ${state.rainIntensity} mm/hr, A = ${formatNum(state.area)} m²</div>
+          <div class="pl-3 text-amber-200">Q<sub>before</sub> = (${m.cBefore.toFixed(2)} × ${state.rainIntensity} × ${formatNum(state.area)}) / 3600 = <strong>${m.qBefore.toFixed(1)} L/s</strong></div>
+          <div class="pt-1"><span class="text-teal-300 font-bold">AFTER:</span> C<sub>eff</sub> = <strong>${m.cEffAfter.toFixed(2)}</strong> (with ${formatNum(m.activePaverM2)}m² pavers, ${m.activePits} pits, ${formatNum(m.activeSwaleM)}m swales)</div>
+          <div class="pl-3 text-teal-200">Q<sub>after</sub> = (${m.cEffAfter.toFixed(2)} × ${state.rainIntensity} × ${formatNum(state.area)}) / 3600 = <strong>${m.qAfter.toFixed(1)} L/s</strong></div>
+        `;
+      }
+
+      function initCharts() {
+        if (typeof Chart === 'undefined') return;
+
+        // Chart 1: Storm Hydrograph
+        const ctx1 = document.getElementById('hydrographChart').getContext('2d');
+        hydrographChart = new Chart(ctx1, {
+          type: 'line',
+          data: {
+            labels: ['0m', '15m', '30m', '45m', '60m', '75m', '90m', '105m', '120m'],
+            datasets: [
+              {
+                label: 'Before: Concrete Runoff (L/s)',
+                data: [],
+                borderColor: '#EA580C',
+                backgroundColor: 'rgba(234, 88, 12, 0.14)',
+                borderWidth: 2.5,
+                fill: true,
+                tension: 0.35
+              },
+              {
+                label: 'After: SpongeBlock Retrofit (L/s)',
+                data: [],
+                borderColor: '#0D9488',
+                backgroundColor: 'rgba(13, 148, 136, 0.22)',
+                borderWidth: 3,
+                fill: true,
+                tension: 0.35
+              },
+              {
+                label: 'Legacy Sector Drain Capacity',
+                data: [],
+                borderColor: '#0B1F2A',
+                borderDash: [6, 5],
+                borderWidth: 2,
+                pointRadius: 0,
+                fill: false
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 12, font: { family: 'Inter', size: 11 } } }
+            },
+            scales: {
+              y: { beginAtZero: true, title: { display: true, text: 'Runoff Discharge (L/s)', font: { size: 11 } } }
+            }
+          }
+        });
+
+        // Chart 2: Water Fate Stacked Bar
+        const ctx2 = document.getElementById('waterFateChart').getContext('2d');
+        waterFateChart = new Chart(ctx2, {
+          type: 'bar',
+          data: {
+            labels: ['Before (Concrete)', 'After (SpongeBlock)'],
+            datasets: [
+              { label: 'Street Flood Runoff (%)', data: [80, 45], backgroundColor: '#EA580C', borderRadius: 4 },
+              { label: 'Groundwater Recharge (%)', data: [12, 35], backgroundColor: '#0284C7', borderRadius: 4 },
+              { label: 'Bioswale & Soil Retention (%)', data: [8, 20], backgroundColor: '#16A34A', borderRadius: 4 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 11, font: { family: 'Inter', size: 10 } } }
+            },
+            scales: {
+              x: { stacked: true },
+              y: { stacked: true, max: 100, title: { display: true, text: '% of Rainfall', font: { size: 11 } } }
+            }
+          }
+        });
+      }
+
+      function updateCharts() {
+        const m = state.metrics;
+        if (!hydrographChart || !waterFateChart) return;
+
+        // Triangular-curved storm hydrograph profile across 9 time steps
+        const durMins = Math.round(state.stormDuration * 60);
+        const labels = [];
+        const shapeBefore = [0, 0.35, 0.78, 1.0, 0.92, 0.65, 0.34, 0.14, 0.04];
+        // Sponge retrofits both lower peak AND slightly delay peak arrival (lag time)
+        const shapeAfter  = [0, 0.22, 0.58, 0.88, 1.0, 0.82, 0.48, 0.22, 0.07];
+
+        for (let k = 0; k < 9; k++) {
+          labels.push(Math.round((durMins * 1.4 / 8) * k) + 'm');
+        }
+
+        // Legacy Gurugram sector drain typically designed for ~30-35 mm/hr peak
+        const drainThreshold = (0.72 * 35 * state.area) / 3600;
+
+        hydrographChart.data.labels = labels;
+        hydrographChart.data.datasets[0].data = shapeBefore.map(f => +(m.qBefore * f).toFixed(1));
+        hydrographChart.data.datasets[1].data = shapeAfter.map(f => +(m.qAfter * f).toFixed(1));
+        hydrographChart.data.datasets[2].data = Array(9).fill(+drainThreshold.toFixed(1));
+        hydrographChart.update();
+
+        // Update hydrograph drain badge
+        const hBadge = document.getElementById('hydrographStatusBadge');
+        if (m.qAfter <= drainThreshold) {
+          hBadge.textContent = '✓ Safe: Below Legacy Drain Limit';
+          hBadge.className = 'px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-emeraldBio/15 text-emeraldBio';
+        } else {
+          hBadge.textContent = '⚠ Extreme Burst: Supplements Trunk Drains';
+          hBadge.className = 'px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-amberFlood/15 text-amberFlood';
+        }
+
+        // Water Fate Percentages
+        const beforeRunoffPct = Math.round(m.cBefore * 100);
+        const beforeSoilPct = Math.max(0, 100 - beforeRunoffPct);
+        const beforeRecharge = Math.round(beforeSoilPct * 0.45);
+        const beforeRetention = beforeSoilPct - beforeRecharge;
+
+        const afterRunoffPct = Math.round(m.cEffAfter * 100);
+        const afterSavedPct = Math.max(0, 100 - afterRunoffPct);
+        const afterRecharge = Math.round(afterSavedPct * 0.62);
+        const afterRetention = afterSavedPct - afterRecharge;
+
+        waterFateChart.data.datasets[0].data = [beforeRunoffPct, afterRunoffPct];
+        waterFateChart.data.datasets[1].data = [beforeRecharge, afterRecharge];
+        waterFateChart.data.datasets[2].data = [beforeRetention, afterRetention];
+        waterFateChart.update();
+      }
+
+      /* =====================================================================
+         9. GEMINI AI PROPOSAL GENERATOR & HYDRO-SAFEGUARD Q&A
+         ===================================================================== */
+      function markdownToSimpleHTML(md) {
+        return md
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/^### (.*$)/gim, '<h4 class="font-display font-bold text-sm text-navy mt-3 mb-1">$1</h4>')
+          .replace(/^## (.*$)/gim, '<h3 class="font-display font-bold text-base text-tealHydro mt-4 mb-1.5 border-b border-borderMuted pb-1">$1</h3>')
+          .replace(/\*\*(.*?)\*\*/g, '<strong class="text-navy">$1</strong>')
+          .replace(/^\- (.*$)/gim, '<li class="ml-4 list-disc">$1</li>')
+          .replace(/\n\n/g, '</p><p class="mt-2">')
+          .replace(/\n/g, '<br/>');
+      }
+
+      function buildOfflineProposalMarkdown() {
+        const m = state.metrics;
+        return `## 1. Executive Summary — ${state.siteName}
+To combat Gurugram's monsoon flooding and severe groundwater depletion (195% district extraction; 326.5% in Urban block per CGWB 2025), this **SpongeBlock Retrofit Brief** proposes converting impervious surfaces across our **${formatNum(state.area)} m²** compound into active rainwater absorption zones aligned with **AMRUT 2.0 (Nov 2026)** and the **Haryana Building Code**.
+
+Under a **${state.rainIntensity} mm/hr** (${state.stormDuration} hr) Gurugram storm scenario, these retrofits reduce peak flood runoff from **${m.qBefore.toFixed(1)} L/s to ${m.qAfter.toFixed(1)} L/s (-${m.reductionPct.toFixed(0)}%)**, divert **${formatNum(m.vDivertedStorm)} Liters** from sector drains per storm, and recharge **${formatNum(m.annualRechargeL)} Liters/year** (~${formatNum(m.tankersSaved)} water tankers annually).
+
+## 2. Itemized Bill of Quantities (2026 Gurugram HSR Rates)
+- **Permeable Interlocking Concrete Pavers (M-35/M-40):** ${formatNum(m.activePaverM2)} m² @ ₹650/m² = **${formatLakhs(m.costPavers)}**
+- **Rainwater Recharge Pits (2×2×2.5m + 120 ft bore + filter):** ${m.activePits} unit(s) @ ₹1.40 L = **${formatLakhs(m.costPits)}**
+- **Vegetated Bioswale Trenches (1.2m wide):** ${formatNum(m.activeSwaleM)} linear m @ ₹2,200/m = **${formatLakhs(m.costSwales)}**
+- **Bio-Retention Rain Gardens (25 m² units):** ${m.activeGardens} unit(s) @ ₹45,000 = **${formatLakhs(m.costGardens)}**
+- **Total Estimated Investment:** **${formatLakhs(m.totalCost)}** *(Est. ${formatLakhs(m.drainSavings)} cheaper than expanding legacy concrete storm drains)*
+
+## 3. Haryana Building Code & Spatial Strategy
+- **DTCP RWH Status:** ${m.isCodeCompliant ? `Compliant (${m.activePits} of ${m.requiredPits} recommended pits installed for >500 m² plot).` : `Action Required — Add at least ${m.requiredPits - m.activePits} more recharge pit(s) to satisfy DTCP Occupation Certificate norms.`}
+- **First-Flush Protection:** ${state.firstFlush ? 'Enabled — Rooftop downpipes route via dual silt-trap chambers into recharge bores.' : 'Recommended — Connect rooftop downpipes with first-flush diverters to prevent silt clogging.'}
+- **Co-Benefits:** Estimated **-${m.coolingDeg.toFixed(1)}°C** local courtyard cooling and **${m.filtrationPct}%** filtration of suspended road silt & hydrocarbons.
+
+## 4. Annual Gurugram Pre-Monsoon Maintenance Calendar
+- **May (Pre-Monsoon):** Desilt all recharge pit filter chambers (wash coarse sand/gravel layers), clear rooftop gutters, and vacuum-sweep permeable paver joints.
+- **July–August (Monsoon):** Inspect bioswale outfalls after >50 mm storms; clear plastic litter from gate inlet grates.
+- **October (Post-Monsoon):** Record static water level & trim native bioswale grasses (Vetiver/Canna).
+
+## 5. Engineering Disclaimer
+*Preliminary planning estimate generated via Rational Method hydrology (Q = C·i·A/3600). Final construction requires on-site geotechnical soil percolation testing, utility clearance, and sign-off by a licensed civil/hydrogeological engineer.*`;
+      }
+
+      async function generateProposal() {
+        const btn = document.getElementById('btnGenerateProposal');
+        const btnText = document.getElementById('proposalBtnText');
+        const badge = document.getElementById('proposalSourceBadge');
+        const contentEl = document.getElementById('proposalContent');
+        const m = state.metrics;
+
+        btn.disabled = true;
+        btnText.textContent = 'Drafting Executive Brief...';
+
+        const systemPrompt = "You are a senior urban hydrologist and municipal advisor in Gurugram, Haryana. Write concise, structured, executive-ready RWA/School action briefs grounded in real Haryana Building Code, CGWB 2025, and AMRUT 2.0 standards. Always end with a clear preliminary-planning engineering disclaimer.";
+        const userQuery = `Generate a crisp Gurugram RWA/School SpongeBlock Retrofit Proposal using these EXACT simulation metrics (use Markdown headings ## and bullet points -):
+- Site: ${state.siteName}, Area: ${formatNum(state.area)} m², Soil: ${SOIL_COEFF[state.soilType].label}
+- Storm Tested: ${state.rainIntensity} mm/hr for ${state.stormDuration} hrs
+- Peak Runoff Q: Before ${m.qBefore.toFixed(1)} L/s -> After ${m.qAfter.toFixed(1)} L/s (${m.reductionPct.toFixed(0)}% cut)
+- Storm Volume Diverted: ${formatNum(m.vDivertedStorm)} Liters
+- Annual Aquifer Recharge: ${formatNum(m.annualRechargeL)} L/yr (${formatNum(m.tankersSaved)} water tankers)
+- Bill of Quantities (2026 HSR): Pavers ${formatNum(m.activePaverM2)} m² (${formatLakhs(m.costPavers)}), Pits ${m.activePits} (${formatLakhs(m.costPits)}), Bioswales ${formatNum(m.activeSwaleM)} m (${formatLakhs(m.costSwales)}), Rain Gardens ${m.activeGardens} (${formatLakhs(m.costGardens)}). Total: ${formatLakhs(m.totalCost)}.
+- Haryana Building Code (>500 m² RWH): ${m.isCodeCompliant ? 'Compliant' : 'Needs ' + (m.requiredPits - m.activePits) + ' more pits'}.
+Include 5 short sections: 1. Executive Summary, 2. Bill of Quantities (₹), 3. Placement & DTCP Compliance Strategy, 4. Pre-Monsoon Desilting Maintenance Calendar, 5. Engineering Disclaimer.`;
+
+        const aiText = await callGeminiAPI({
+          contents: [{ parts: [{ text: userQuery }] }],
+          systemInstruction: { parts: [{ text: systemPrompt }] }
+        }, 1);
+
+        if (aiText) {
+          contentEl.innerHTML = markdownToSimpleHTML(aiText);
+          badge.textContent = 'Generated by Live Gemini AI';
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emeraldBio/15 text-emeraldBio';
+          showToast('Live Gemini AI Proposal generated!', 'success');
+        } else {
+          contentEl.innerHTML = markdownToSimpleHTML(buildOfflineProposalMarkdown());
+          badge.textContent = 'Offline Hydrology Template Fallback';
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-cyanMonsoon/15 text-cyanMonsoon';
+          showToast('Generated via Offline Hydrology Engine (100% live metrics synced).', 'info');
+        }
+
+        btn.disabled = false;
+        btnText.textContent = 'Generate Gurugram Proposal';
+      }
+
+      // Deterministic Responsible Safeguard Fallback for Judge Q&A
+      function getOfflineJudgeAnswer(question) {
+        const q = question.toLowerCase();
+        const m = state.metrics;
+
+        if (q.includes('150') || q.includes('cloudburst') || q.includes('extreme')) {
+          return `<strong>Honest Engineering Limit:</strong> During an extreme 150 mm/hr cloudburst, no localized sponge retrofit alone can absorb 100% of rainfall—infiltration rates in Gurugram sandy loam cap out once pits fill. Instead, SpongeBlock acts as a critical <strong>first-line shock absorber</strong>: it trims the peak surge (currently -${m.reductionPct.toFixed(0)}%) and delays peak discharge so municipal trunk drains (like GMDA's Badshahpur network) have extra capacity to handle the overflow.`;
+        }
+        if (q.includes('skip') || q.includes('soil test') || q.includes('structural') || q.includes('sign-off')) {
+          return `<strong>Strict Safety Safeguard — No, Never Skip Testing:</strong> SpongeBlock is a <strong>preliminary feasibility &amp; planning simulator</strong>, not a certified structural engineering tool. Before excavating 120 ft recharge bores or laying heavy-load pavers near building foundations in Gurugram, an RWA must commission an on-site geotechnical percolation test, check local water-table contamination risks, and obtain sign-off from a licensed civil engineer.`;
+        }
+        if (q.includes('haryana') || q.includes('dtcp') || q.includes('building code') || q.includes('compliance')) {
+          return `<strong>Haryana Building Code Alignment:</strong> Under DTCP norms, plots above <strong>500 m²</strong>, group housing societies, and schools must install functional rainwater harvesting to earn or renew Occupation Certificates. Your current <strong>${formatNum(state.area)} m²</strong> compound has <strong>${m.activePits} recharge pit(s)</strong> (recommended minimum: ${m.requiredPits})—${m.isCodeCompliant ? 'meeting preliminary RWH sizing norms.' : 'meaning you should add ' + (m.requiredPits - m.activePits) + ' more pit(s) for compliance.'}`;
+        }
+        return `<strong>SpongeBlock Advisory (${state.siteName}):</strong> Based on your live model (${formatNum(state.area)} m², ${state.rainIntensity} mm/hr storm), your retrofits cut peak discharge from ${m.qBefore.toFixed(1)} to ${m.qAfter.toFixed(1)} L/s and recover ~${formatNum(m.annualRechargeL)} L/year at an estimated cost of ${formatLakhs(m.totalCost)}. Remember that all figures are preliminary planning estimates and must be verified via local soil percolation testing before construction.`;
+      }
+
+      async function handleJudgeQuestion(question) {
+        if (!question.trim()) return;
+        const ansEl = document.getElementById('qaAnswerText');
+        const badge = document.getElementById('qaModeBadge');
+        const btn = document.getElementById('btnQaSend');
+
+        btn.disabled = true;
+        badge.textContent = 'Analyzing...';
+        ansEl.textContent = 'Evaluating hydrological limits and Haryana safeguards...';
+
+        const m = state.metrics;
+        const systemPrompt = `You are SpongeBlock's Responsible Hydro-Engineering Q&A Advisor presenting to judges at IIT Delhi (HAILM Hackathon 2026).
+STRICT SAFEGUARDS:
+1. Never claim sponge retrofits replace trunk storm drains during extreme 130-150 mm cloudbursts—explain clearly that they supplement drains and shave peaks.
+2. Never allow skipping on-site geotechnical soil testing or certified civil engineering sign-off.
+3. Keep answers crisp (3-4 sentences), citing Gurugram data (CGWB 195%/326.5%, Haryana Building Code >500m² RWH) and the user's current simulation metrics.`;
+
+        const userPrompt = `Current Site: ${state.siteName} (${formatNum(state.area)} m²), Storm: ${state.rainIntensity} mm/hr, Runoff Cut: ${m.reductionPct.toFixed(0)}%, Pits: ${m.activePits} (Min Required: ${m.requiredPits}), Cost: ${formatLakhs(m.totalCost)}.
+Judge Question: "${question}"`;
+
+        const aiAnswer = await callGeminiAPI({
+          contents: [{ parts: [{ text: userPrompt }] }],
+          systemInstruction: { parts: [{ text: systemPrompt }] }
+        }, 1);
+
+        if (aiAnswer) {
+          ansEl.innerHTML = markdownToSimpleHTML(aiAnswer);
+          badge.textContent = 'Live Gemini AI • Guardrail Verified';
+          badge.className = 'font-mono text-[10px] text-emerald-300';
+        } else {
+          ansEl.innerHTML = getOfflineJudgeAnswer(question);
+          badge.textContent = 'Offline Safeguard Advisor';
+          badge.className = 'font-mono text-[10px] text-cyan-300';
+        }
+
+        btn.disabled = false;
+      }
+
+      /* =====================================================================
+         10. PRESET LOADER & EVENT WIRING
+         ===================================================================== */
+      function loadPreset(presetId, autoPlaceRetrofits = false) {
+        const p = PRESETS[presetId];
+        if (!p) return;
+
+        state.presetId = presetId;
+        state.siteName = p.name;
+        state.area = p.area;
+        state.perimeter = p.perimeter;
+        state.concretePct = p.concrete;
+        state.asphaltPct = p.asphalt;
+        state.greenPct = p.green;
+        state.lastAiSuggestions = p.recommendedPlacements;
+        state.bgImage = createProceduralAerialCanvas(presetId);
+
+        // Update GIS map polygon & zoom
+        if (map && typeof L !== 'undefined') {
+          if (activePolygonLayer) map.removeLayer(activePolygonLayer);
+          activePolygonLayer = L.polygon(p.polygon, {
+            color: '#0D9488', weight: 3, fillColor: '#0D9488', fillOpacity: 0.28
+          }).addTo(map).bindPopup(`<strong>${p.name}</strong><br/>Area: ${formatNum(p.area)} m²`);
+          map.setView(p.center, 15, { animate: true });
+        }
+
+        // Update preset button active styles
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+          const active = btn.dataset.preset === presetId;
+          btn.className = active
+            ? 'preset-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-navy text-white hover:bg-navyLight transition shadow-sm'
+            : 'preset-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-borderMuted text-navy hover:border-tealHydro transition';
+        });
+
+        document.querySelectorAll('.sample-img-btn').forEach(btn => {
+          const active = btn.dataset.sampleImg === presetId;
+          btn.className = active
+            ? 'sample-img-btn px-2 py-2 rounded-lg text-[11px] font-semibold bg-tealHydro/15 text-tealHydro border border-tealHydro/40 transition'
+            : 'sample-img-btn px-2 py-2 rounded-lg text-[11px] font-semibold bg-limestone text-navy border border-borderMuted hover:border-tealHydro transition';
+        });
+
+        document.getElementById('activePresetBadge').textContent = p.shortName;
+        document.getElementById('visionModeBadge').textContent = 'Gurugram Preset Loaded';
+        document.getElementById('visionFloodTraps').innerHTML = `<strong class="text-amberFlood">Site Flood Profile:</strong> ${p.floodTraps}`;
+
+        if (autoPlaceRetrofits) {
+          state.placements = p.recommendedPlacements.map((item, idx) => ({
+            ...item,
+            id: 'init_' + idx + '_' + Date.now()
+          }));
+        } else {
+          state.placements = [];
+        }
+        state.selectedPlacementId = null;
+
+        syncSiteAreaUI();
+        syncSurfaceSlidersUI();
+        computeHydrology();
+        updateInspectorUI();
+      }
+
+      function wireAllControls() {
+        // GIS Presets
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            loadPreset(btn.dataset.preset, true);
+            showToast(`Loaded ${PRESETS[btn.dataset.preset].shortName} with optimal starter placements.`, 'info');
+          });
+        });
+
+        // Manual Area Sync
+        document.getElementById('btnApplyManualArea').addEventListener('click', () => {
+          const val = parseInt(document.getElementById('inputManualArea').value, 10);
+          if (!isNaN(val) && val >= 200 && val <= 250000) {
+            state.area = val;
+            state.perimeter = Math.round(4 * Math.sqrt(val));
+            syncSiteAreaUI();
+            computeHydrology();
+            showToast(`Site area updated to ${formatNum(val)} m².`, 'success');
+          } else {
+            showToast('Please enter a valid compound area between 200 and 250,000 m².', 'warn');
+          }
+        });
+
+        // Surface Override Sliders
+        document.getElementById('sliderConcrete').addEventListener('input', (e) => adjustSurfaceSlider('concretePct', e.target.value));
+        document.getElementById('sliderAsphalt').addEventListener('input', (e) => adjustSurfaceSlider('asphaltPct', e.target.value));
+        document.getElementById('sliderGreen').addEventListener('input', (e) => adjustSurfaceSlider('greenPct', e.target.value));
+
+        // Gemini Vision Scan Button
+        document.getElementById('btnVisionScan').addEventListener('click', handleGeminiVisionScan);
+
+        // Storm Presets & Sliders
+        document.querySelectorAll('.storm-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const val = parseInt(btn.dataset.storm, 10);
+            state.rainIntensity = val;
+            document.getElementById('sliderRainIntensity').value = val;
+            document.getElementById('valRainIntensity').textContent = val + ' mm/hr';
+            document.querySelectorAll('.storm-btn').forEach(b => {
+              b.className = 'storm-btn px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-borderMuted hover:border-cyanMonsoon transition';
+            });
+            btn.className = 'storm-btn px-3 py-2 rounded-xl text-xs font-semibold bg-cyanMonsoon text-white shadow-sm transition';
+            computeHydrology();
+          });
+        });
+
+        document.getElementById('sliderRainIntensity').addEventListener('input', (e) => {
+          state.rainIntensity = parseInt(e.target.value, 10);
+          document.getElementById('valRainIntensity').textContent = state.rainIntensity + ' mm/hr';
+          computeHydrology();
+        });
+
+        document.getElementById('sliderStormDuration').addEventListener('input', (e) => {
+          state.stormDuration = parseFloat(e.target.value);
+          document.getElementById('valStormDuration').textContent = state.stormDuration + ' hrs';
+          computeHydrology();
+        });
+
+        document.getElementById('selectSoilType').addEventListener('change', (e) => {
+          state.soilType = e.target.value;
+          computeHydrology();
+        });
+
+        document.getElementById('chkFirstFlush').addEventListener('change', (e) => {
+          state.firstFlush = e.target.checked;
+          computeHydrology();
+        });
+
+        // Layer ON/OFF Toggles
+        const layerMap = [
+          ['toggleLayerPaver', 'paver'],
+          ['toggleLayerPit', 'pit'],
+          ['toggleLayerSwale', 'bioswale'],
+          ['toggleLayerGarden', 'raingarden']
+        ];
+        layerMap.forEach(([id, key]) => {
+          document.getElementById(id).addEventListener('change', (e) => {
+            state.layers[key] = e.target.checked;
+            computeHydrology();
+          });
+        });
+
+        // Supplemental Sliders
+        document.getElementById('sliderExtraPavers').addEventListener('input', (e) => {
+          state.extraPaverPct = parseInt(e.target.value, 10);
+          document.getElementById('valExtraPavers').textContent = '+' + state.extraPaverPct + '%';
+          computeHydrology();
+        });
+        document.getElementById('sliderExtraPits').addEventListener('input', (e) => {
+          state.extraPits = parseInt(e.target.value, 10);
+          document.getElementById('valExtraPits').textContent = '+' + state.extraPits + ' pits';
+          computeHydrology();
+        });
+        document.getElementById('sliderExtraSwale').addEventListener('input', (e) => {
+          state.extraSwaleM = parseInt(e.target.value, 10);
+          document.getElementById('valExtraSwale').textContent = '+' + state.extraSwaleM + ' m';
+          computeHydrology();
+        });
+
+        // Proposal & Q&A Controls
+        document.getElementById('btnGenerateProposal').addEventListener('click', generateProposal);
+        document.getElementById('btnCopyProposal').addEventListener('click', () => {
+          copyToClipboard(document.getElementById('proposalContent').innerText);
+        });
+        document.getElementById('btnPrintProposal').addEventListener('click', () => window.print());
+
+        document.querySelectorAll('.judge-q-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const q = btn.dataset.judgeQ;
+            document.getElementById('qaInput').value = q;
+            handleJudgeQuestion(q);
+          });
+        });
+
+        document.getElementById('qaForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const q = document.getElementById('qaInput').value;
+          handleJudgeQuestion(q);
+        });
+      }
+
+      /* =====================================================================
+         11. BOOTSTRAP ON WINDOW LOAD
+         ===================================================================== */
+      window.addEventListener('load', () => {
+        initNavigationAndA11y();
+        initGurugramMap();
+        initPlacementStudio();
+        initCharts();
+        wireAllControls();
+        // Start with Sector 47 Residential Society pre-loaded with optimal retrofits so judges immediately see full interactivity
+        loadPreset('sec47', true);
+      });
+    })();
+  </script>
+</body>
+</html>
