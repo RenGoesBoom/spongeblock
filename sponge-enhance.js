@@ -719,10 +719,10 @@
         for (var j = 0; j <= W; j += 8) { var y = H * f + Math.sin(j * 0.012 + n * 2) * 6; if (j) x.lineTo(j, y); else x.moveTo(j, y); }
         x.stroke();
       });
-      x.fillStyle = '#d5dedb'; for (i = 0; i < W; i += 26) x.fillRect(i, 0, 23, 9);              // permeable pavers
-      x.fillStyle = 'rgba(13,148,136,.95)'; for (i = 0; i < W; i += 26) x.fillRect(i + 23, 0, 3, 9); // joints water slips through
+      x.fillStyle = '#cfd9d6'; x.fillRect(0, 0, W, 6);                                           // paved surface
+      x.fillStyle = 'rgba(11,31,42,.14)'; for (i = 0; i < W; i += 26) x.fillRect(i + 24, 0, 1, 6); // faint joints
 
-      if (animate && Math.random() < 0.07 && drops.length < 14) drops.push({ x: Math.floor(Math.random() * Math.ceil(W / 26)) * 26 + 24.5, y: 9, v: 1.4 + Math.random() * 1.4 });
+      if (animate && Math.random() < 0.07 && drops.length < 14) drops.push({ x: Math.floor(Math.random() * Math.ceil(W / 26)) * 26 + 24.5, y: 6, v: 1.4 + Math.random() * 1.4 });
       x.strokeStyle = 'rgba(94,234,212,.75)'; x.lineWidth = 1.4; x.lineCap = 'round';
       for (i = drops.length - 1; i >= 0; i--) {
         var d = drops[i]; d.y += d.v;
