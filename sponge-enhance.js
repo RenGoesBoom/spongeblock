@@ -205,3 +205,197 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+/* ===================== Refinement pass 2 ===================== */
+(function () {
+  'use strict';
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* Chart.js theming: applied before the app builds its charts on window load */
+  if (window.Chart) {
+    try {
+      var D = Chart.defaults;
+      D.font.family = 'Inter, sans-serif'; D.font.size = 11; D.color = '#52646d';
+      D.borderColor = 'rgba(11,31,42,.07)';
+      D.animation.duration = reduce ? 0 : 800; D.animation.easing = 'easeOutQuart';
+      var t = D.plugins.tooltip;
+      t.backgroundColor = '#0B1F2A'; t.cornerRadius = 10; t.padding = 10; t.boxPadding = 4;
+      t.titleFont = { family: 'Plus Jakarta Sans, Inter, sans-serif', weight: '700' };
+      var l = D.plugins.legend.labels; l.usePointStyle = true; l.boxWidth = 8; l.boxHeight = 8;
+    } catch (e) {}
+  }
+
+  /* Faint topographic contours behind the map and simulation sections */
+  var contour = "<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><g fill='none' stroke='rgba(13,148,136,.10)' stroke-width='1.2'>" +
+    "<path id='a' d='M60 300C60 180 180 90 320 100C470 110 560 220 540 340C520 470 380 540 240 520C120 500 60 410 60 300Z'/>" +
+    "<path d='M60 300C60 180 180 90 320 100C470 110 560 220 540 340C520 470 380 540 240 520C120 500 60 410 60 300Z' transform='translate(300 300) scale(.78) translate(-300 -300)'/>" +
+    "<path d='M60 300C60 180 180 90 320 100C470 110 560 220 540 340C520 470 380 540 240 520C120 500 60 410 60 300Z' transform='translate(300 300) scale(.56) translate(-300 -300)'/>" +
+    "<path d='M60 300C60 180 180 90 320 100C470 110 560 220 540 340C520 470 380 540 240 520C120 500 60 410 60 300Z' transform='translate(300 300) scale(.34) translate(-300 -300)'/>" +
+    "</g></svg>";
+  var contourUrl = 'url("data:image/svg+xml,' + encodeURIComponent(contour) + '")';
+
+  var css = `
+  /* Texture */
+  body #gis-section,body #hydrology-section{background-image:${contourUrl};background-size:600px 600px}
+  body.high-contrast section{background-image:none !important}
+
+  /* Scrollbar */
+  html{scrollbar-color:#0D9488 #E7EEEC;scrollbar-width:thin}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track{background:#E7EEEC}
+  ::-webkit-scrollbar-thumb{background:#0D9488;border-radius:8px;border:2px solid #E7EEEC}
+
+  /* KPI cards: coloured left edge says what each metric is */
+  body #hydrology-section .grid.mb-8>.hc-card{
+    box-shadow:inset 4px 0 0 var(--k,#0D9488),0 1px 2px rgba(11,31,42,.05),0 14px 32px -18px rgba(11,31,42,.22)}
+  #hydrology-section .grid.mb-8>.hc-card:nth-child(1){--k:#0D9488}
+  #hydrology-section .grid.mb-8>.hc-card:nth-child(2){--k:#0284C7}
+  #hydrology-section .grid.mb-8>.hc-card:nth-child(3){--k:#16A34A}
+  #hydrology-section .grid.mb-8>.hc-card:nth-child(4){--k:#0B1F2A}
+  #hydrology-section .grid.mb-8>.hc-card:nth-child(5){--k:#EA580C}
+  #hydrology-section .grid.mb-8>.hc-card:nth-child(6){--k:#0D9488}
+  #hydrology-section .grid.mb-8>.hc-card [class*="text-3xl"]{letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+
+  /* Map: calmer tiles, softer popups, readable hotspot chips */
+  .leaflet-container{font-family:Inter,sans-serif}
+  .leaflet-tile-pane{filter:saturate(.7) contrast(1.04) hue-rotate(-6deg)}
+  .leaflet-popup-content-wrapper{border-radius:.9rem;box-shadow:0 14px 34px -12px rgba(11,31,42,.45)}
+  .leaflet-popup-content{font-size:12px;line-height:1.45}
+  body #hotspotQuickList>*{border:1px solid rgba(234,88,12,.35);background:rgba(234,88,12,.07);color:#9A3412;
+    border-radius:999px;padding:.25rem .7rem;font-size:.7rem;font-weight:600;cursor:pointer;transition:background .2s,color .2s}
+  body #hotspotQuickList>*:hover{background:#EA580C;color:#fff}
+
+  /* Proposal reads like a document */
+  #proposalContent{background:#fff;font-size:.85rem}
+  #proposalContent h1,#proposalContent h2,#proposalContent h3,#proposalContent h4{
+    font-family:'Plus Jakarta Sans',Inter,sans-serif;color:#0B1F2A;font-weight:800;letter-spacing:-.01em;margin:1.1rem 0 .4rem}
+  #proposalContent h1{font-size:1.25rem}
+  #proposalContent h2{font-size:1.05rem;border-bottom:1px solid #DCE4E2;padding-bottom:.3rem}
+  #proposalContent h3{font-size:.95rem}
+  #proposalContent ul{list-style:disc;padding-left:1.25rem}
+  #proposalContent ol{list-style:decimal;padding-left:1.25rem}
+  #proposalContent strong{color:#0B1F2A}
+  #proposalContent table{display:block;overflow-x:auto;width:100%;border-collapse:collapse;font-size:.78rem}
+  #proposalContent th{background:#0B1F2A;color:#fff;text-align:left;padding:.45rem .6rem;font-weight:600}
+  #proposalContent td{padding:.4rem .6rem;border-bottom:1px solid #DCE4E2}
+  #proposalContent tr:nth-child(even) td{background:rgba(13,148,136,.05)}
+
+  /* Toasts slide in when an action completes */
+  @keyframes sbToastIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+  #toastContainer>*{animation:sbToastIn .35s cubic-bezier(.2,.9,.3,1.2)}
+
+  /* Footer */
+  body footer{border-top:3px solid transparent;border-image:linear-gradient(90deg,#0D9488,#0284C7,#16A34A) 1}
+
+  /* Back to top */
+  .sb-top{position:fixed;left:1rem;bottom:1rem;z-index:45;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;
+    background:#0B1F2A;color:#5EEAD4;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 10px 24px -8px rgba(11,31,42,.6),0 0 0 1px rgba(255,255,255,.12);
+    opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .25s,transform .25s}
+  .sb-top.show{opacity:1;transform:none;pointer-events:auto}
+  body.high-contrast .sb-top{background:#FACC15;color:#000}
+  @media print{.sb-top{display:none}}
+  @media (prefers-reduced-motion:reduce){#toastContainer>*{animation:none}}`;
+  var st = document.createElement('style');
+  st.id = 'sb-enhance-css-2';
+  st.textContent = css;
+  document.head.appendChild(st);
+
+  function backToTop() {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'sb-top'; b.setAttribute('aria-label', 'Back to top');
+    b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+    b.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); });
+    document.body.appendChild(b);
+    window.addEventListener('scroll', function () { b.classList.toggle('show', window.scrollY > 900); }, { passive: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', backToTop);
+  else backToTop();
+})();
+
+/* ===================== Animation pass 3 ===================== */
+(function () {
+  'use strict';
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) return; // every animation below is skipped for reduced-motion users
+
+  var css = `
+  /* Hero: one staged entrance on page load */
+  @keyframes sbRise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+  #hero .max-w-4xl>*{animation:sbRise .85s cubic-bezier(.2,.7,.2,1) backwards}
+  #hero .max-w-4xl>*:nth-child(1){animation-delay:.05s}
+  #hero .max-w-4xl>*:nth-child(2){animation-delay:.18s}
+  #hero .max-w-4xl>*:nth-child(3){animation-delay:.32s}
+  #hero .max-w-4xl>*:nth-child(4){animation-delay:.46s}
+  #hero .grid>div{animation:sbRise .85s cubic-bezier(.2,.7,.2,1) backwards;transition:transform .25s ease}
+  #hero .grid>div:nth-child(1){animation-delay:.6s}
+  #hero .grid>div:nth-child(2){animation-delay:.7s}
+  #hero .grid>div:nth-child(3){animation-delay:.8s}
+  #hero .grid>div:nth-child(4){animation-delay:.9s}
+  #hero .grid>div:hover{transform:translateY(-4px)}
+
+  /* Headline gradient drifts slowly like light on water */
+  @keyframes sbShimmer{from{background-position:0% 50%}to{background-position:100% 50%}}
+  #hero h1 span{background-size:220% 100%;animation:sbShimmer 7s ease-in-out infinite alternate}
+
+  /* Primary call to action pulses a few times, then rests */
+  @keyframes sbPulse{0%{box-shadow:0 0 0 0 rgba(13,148,136,.55)}70%,100%{box-shadow:0 0 0 16px rgba(13,148,136,0)}}
+  #hero a[href="#studio-section"]{animation:sbPulse 2.4s ease-out 2.5s 4}
+
+  /* Logo droplet floats gently */
+  @keyframes sbFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
+  header a[aria-label="SpongeBlock Home"] svg{animation:sbFloat 4s ease-in-out infinite}
+
+  /* Before/after handle invites a drag until the first touch */
+  @keyframes sbRing{0%{box-shadow:0 0 0 0 rgba(13,148,136,.7),0 6px 16px rgba(0,0,0,.4)}100%{box-shadow:0 0 0 18px rgba(13,148,136,0),0 6px 16px rgba(0,0,0,.4)}}
+  #splitHandle.sb-hint>div{animation:sbRing 1.6s ease-out infinite}
+
+  /* Scroll reveal: cards and section headings rise in once */
+  body .sb-reveal{opacity:0;transform:translateY(20px);
+    transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1) !important}
+  body .sb-reveal.sb-in{opacity:1;transform:none}`;
+  var st = document.createElement('style');
+  st.id = 'sb-enhance-css-3';
+  st.textContent = css;
+  document.head.appendChild(st);
+
+  function reveal() {
+    var sel = ['#paradox article.hc-card', '#hydrology-section .grid.mb-8>.hc-card',
+               '#proposal-section .hc-card', '#ethics-section .hc-card'];
+    var items = [];
+    sel.forEach(function (s) { document.querySelectorAll(s).forEach(function (el) { items.push(el); }); });
+    document.querySelectorAll('section h2.font-display').forEach(function (h) {
+      var box = h.closest('div'); if (box && items.indexOf(box) < 0) items.push(box);
+    });
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var el = e.target; io.unobserve(el);
+        el.classList.add('sb-in');
+        setTimeout(function () { el.classList.remove('sb-reveal', 'sb-in'); el.style.transitionDelay = ''; }, 1500);
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+    items.forEach(function (el) {
+      var sibs = el.parentElement ? Array.prototype.indexOf.call(el.parentElement.children, el) : 0;
+      el.style.transitionDelay = Math.min(sibs, 5) * 70 + 'ms';
+      el.classList.add('sb-reveal');
+      io.observe(el);
+    });
+  }
+
+  function handleHint() {
+    var h = document.getElementById('splitHandle'), sec = document.getElementById('studio-section');
+    if (!h || !sec) return;
+    var io = new IntersectionObserver(function (es) {
+      if (es[0].isIntersecting) { h.classList.add('sb-hint'); io.disconnect(); }
+    }, { threshold: 0.35 });
+    io.observe(sec);
+    ['pointerdown', 'keydown'].forEach(function (ev) {
+      h.addEventListener(ev, function () { h.classList.remove('sb-hint'); }, { once: true });
+    });
+  }
+
+  function init() { reveal(); handleHint(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
