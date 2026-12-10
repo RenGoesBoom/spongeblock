@@ -269,20 +269,12 @@
     border-radius:999px;padding:.25rem .7rem;font-size:.7rem;font-weight:600;cursor:pointer;transition:background .2s,color .2s}
   body #hotspotQuickList>*:hover{background:#EA580C;color:#fff}
 
-  /* Proposal reads like a document */
-  #proposalContent{background:#fff;font-size:.85rem}
-  #proposalContent h1,#proposalContent h2,#proposalContent h3,#proposalContent h4{
-    font-family:'Plus Jakarta Sans',Inter,sans-serif;color:#0B1F2A;font-weight:800;letter-spacing:-.01em;margin:1.1rem 0 .4rem}
-  #proposalContent h1{font-size:1.25rem}
-  #proposalContent h2{font-size:1.05rem;border-bottom:1px solid #DCE4E2;padding-bottom:.3rem}
-  #proposalContent h3{font-size:.95rem}
-  #proposalContent ul{list-style:disc;padding-left:1.25rem}
-  #proposalContent ol{list-style:decimal;padding-left:1.25rem}
+  /* Proposal reads like a document (matches the app's own h3 / h4 / li markup) */
+  #proposalContent{background:#fff;font-size:.85rem;line-height:1.65;box-shadow:inset 0 0 0 1px #DCE4E2}
+  #proposalContent h3{letter-spacing:-.01em}
+  #proposalContent li{margin:.25rem 0 .25rem 1.1rem}
+  #proposalContent li::marker{color:#0D9488}
   #proposalContent strong{color:#0B1F2A}
-  #proposalContent table{display:block;overflow-x:auto;width:100%;border-collapse:collapse;font-size:.78rem}
-  #proposalContent th{background:#0B1F2A;color:#fff;text-align:left;padding:.45rem .6rem;font-weight:600}
-  #proposalContent td{padding:.4rem .6rem;border-bottom:1px solid #DCE4E2}
-  #proposalContent tr:nth-child(even) td{background:rgba(13,148,136,.05)}
 
   /* Toasts slide in when an action completes */
   @keyframes sbToastIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
@@ -512,6 +504,278 @@
   }
 
   function init() { waves(); scrollVar(); heroPointer(); tilt(); ripples(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+/* ===================== Pass 5: tuned to the real page markup ===================== */
+(function () {
+  'use strict';
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* Print: hide every decorative layer and show everything */
+  var pr = document.createElement('style');
+  pr.textContent = '@media print{.sb-wave,.sb-progress,.sb-top,.sb-ripple,.sb-rain,.sb-pulse{display:none !important}' +
+                   'body .sb-reveal{opacity:1 !important;transform:none !important}}';
+  document.head.appendChild(pr);
+  if (reduce) return;
+
+  /* Capture the Leaflet map when the app creates it (this runs before the page's load handler) */
+  if (window.L && L.Map && L.Map.addInitHook) L.Map.addInitHook(function () { window.__sbMap = this; });
+
+  var css = `
+  /* AI "thinking" scan line, then answers arrive line by line */
+  #qaResponseBox,#proposalContent{position:relative;overflow:hidden}
+  @keyframes sbScan{0%{top:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{top:calc(100% - 2px);opacity:0}}
+  .sb-thinking::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;pointer-events:none;
+    background:linear-gradient(90deg,transparent,#5EEAD4,#0284C7,transparent);
+    box-shadow:0 0 14px 2px rgba(94,234,212,.6);animation:sbScan 1.3s ease-in-out infinite}
+  #proposalContent.sb-thinking>*{opacity:.4;transition:opacity .3s}
+  @keyframes sbLineIn{from{opacity:0;transform:translateY(8px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+  .sb-line{animation:sbLineIn .55s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--i,0) * 45ms)}
+
+  /* "Why a sponge ground?" tabs: Before slides in from the left, After from the right */
+  @keyframes sbSlideL{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+  @keyframes sbSlideR{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+  #pillarDetailBox>div:nth-child(1){animation:sbSlideL .5s cubic-bezier(.2,.7,.2,1) backwards}
+  #pillarDetailBox>div:nth-child(2){animation:sbSlideR .5s cubic-bezier(.2,.7,.2,1) .08s backwards}
+
+  /* Pulsing rings on GMDA flood hotspots */
+  .sb-pulse{background:none;border:0}
+  .sb-pulse i{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
+    border:2px solid var(--c,#EA580C);opacity:0;animation:sbMapPulse 2.4s ease-out infinite}
+  .sb-pulse i:nth-child(2){animation-delay:1.2s}
+  @keyframes sbMapPulse{0%{transform:scale(.25);opacity:.9}100%{transform:scale(1.5);opacity:0}}`;
+  var st = document.createElement('style');
+  st.id = 'sb-enhance-css-5';
+  st.textContent = css;
+  document.head.appendChild(st);
+
+  function stagger(el) {
+    Array.prototype.forEach.call(el.children, function (c, i) {
+      c.classList.add('sb-line'); c.style.setProperty('--i', Math.min(i, 24));
+    });
+  }
+  function aiPanels() {
+    var qa = document.getElementById('qaAnswerText'), box = document.getElementById('qaResponseBox'),
+        send = document.getElementById('btnQaSend'),
+        prop = document.getElementById('proposalContent'), gen = document.getElementById('btnGenerateProposal');
+    function busy(btn, el) {
+      if (!btn || !el) return;
+      new MutationObserver(function () { el.classList.toggle('sb-thinking', btn.disabled); })
+        .observe(btn, { attributes: true, attributeFilter: ['disabled'] });
+    }
+    busy(send, box); busy(gen, prop);
+    if (qa) new MutationObserver(function () {
+      qa.classList.remove('sb-line'); void qa.offsetWidth; qa.classList.add('sb-line');
+    }).observe(qa, { childList: true, characterData: true });
+    if (prop) new MutationObserver(function () { stagger(prop); }).observe(prop, { childList: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', aiPanels);
+  else aiPanels();
+
+  /* After the app builds the map, add rings under each hotspot marker */
+  window.addEventListener('load', function () {
+    var map = window.__sbMap; if (!map || !window.L) return;
+    var layer = L.layerGroup();
+    map.eachLayer(function (l) {
+      if (!(l instanceof L.CircleMarker) || !l.options) return;
+      var c = l.options.fillColor; if (c !== '#EA580C' && c !== '#F59E0B') return;
+      var ring = '<i style="--c:' + c + '"></i><i style="--c:' + c + '"></i>';
+      L.marker(l.getLatLng(), {
+        icon: L.divIcon({ className: 'sb-pulse', html: ring, iconSize: [34, 34], iconAnchor: [17, 17] }),
+        interactive: false, keyboard: false, zIndexOffset: -1000
+      }).addTo(layer);
+    });
+    layer.addTo(map);
+    var chk = document.getElementById('chkHotspots');
+    if (chk) chk.addEventListener('change', function () { if (chk.checked) layer.addTo(map); else map.removeLayer(layer); });
+  });
+})();
+
+/* ===================== Pass 6: disclosures section + aquifer footer ===================== */
+(function () {
+  'use strict';
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var css = `
+  /* ---- Aquifer band between the disclosures and the footer ---- */
+  .sb-strata{position:relative;height:230px;overflow:hidden;background:#0B1F2A}
+  .sb-strata canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .sb-strata-cap{position:absolute;z-index:2;top:1.7rem;left:max(1rem,calc((100% - 80rem)/2 + 2rem));
+    max-width:min(24rem,calc(100% - 2rem));display:flex;flex-direction:column;gap:.3rem;color:#fff;text-shadow:0 1px 12px rgba(11,31,42,.85)}
+  .sb-strata-cap strong{font-family:'Plus Jakarta Sans',Inter,sans-serif;font-weight:800;font-size:1.05rem;letter-spacing:-.01em}
+  .sb-strata-cap span{font-size:.78rem;line-height:1.5;color:#b4d1cf}
+  @media (max-width:640px){.sb-strata{height:200px}}
+  body.high-contrast .sb-strata{display:none}
+  @media print{.sb-strata{display:none !important}}
+
+  /* ---- Motion-only effects ---- */
+  @media (prefers-reduced-motion:no-preference){
+    @property --sb-a{syntax:'<angle>';initial-value:0deg;inherits:false}
+    @keyframes sbSpin{to{--sb-a:360deg}}
+    @keyframes sbSweep{from{transform:translateX(-130%)}to{transform:translateX(130%)}}
+    @keyframes sbBadge{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 38%,transparent)}
+                       60%{box-shadow:0 0 0 9px color-mix(in srgb,currentColor 0%,transparent)}}
+    @keyframes sbAurora{from{background-position:0% 0%,100% 100%}to{background-position:12% 18%,88% 82%}}
+    @keyframes sbBrand{from{background-position:0% 50%}to{background-position:100% 50%}}
+
+    /* soft drifting light behind the cards */
+    #ethics-section.sb-ticks{
+      background-image:radial-gradient(620px circle at 15% 22%,rgba(13,148,136,.10),transparent 60%),
+                       radial-gradient(540px circle at 85% 74%,rgba(2,132,199,.10),transparent 60%);
+      background-size:140% 140%;animation:sbAurora 16s ease-in-out infinite alternate}
+
+    /* rotating light along each card's edge */
+    #ethics-section.sb-ticks .hc-card{position:relative;overflow:hidden}
+    #ethics-section.sb-ticks .hc-card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;
+      background:conic-gradient(from var(--sb-a),transparent 0 68%,#5EEAD4 84%,#0284C7 94%,transparent);
+      -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+      mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+      opacity:.5;transition:opacity .3s;animation:sbSpin 5s linear infinite}
+    #ethics-section.sb-ticks .hc-card:hover::before{opacity:1}
+
+    /* one verification sweep when a card scrolls into view */
+    #ethics-section.sb-ticks .hc-card::after{content:"";position:absolute;inset:0;pointer-events:none;transform:translateX(-130%);
+      background:linear-gradient(100deg,transparent 35%,rgba(94,234,212,.22) 50%,transparent 65%)}
+    #ethics-section.sb-ticks .hc-card.sb-checked::after{animation:sbSweep 1.1s ease-out calc(var(--ci,0) * 140ms) 1 forwards}
+
+    /* badges breathe */
+    #ethics-section.sb-ticks .hc-card>div:first-child{animation:sbBadge 3.4s ease-out infinite}
+
+    /* disclosure bullets become check marks that draw in one by one */
+    #ethics-section.sb-ticks .hc-card ul{list-style:none;padding-left:0}
+    #ethics-section.sb-ticks .hc-card li{position:relative;padding-left:1.45rem}
+    #ethics-section.sb-ticks .hc-card li::before{content:"";position:absolute;left:.2rem;top:.18rem;width:.36rem;height:.68rem;
+      border:solid #0D9488;border-width:0 2px 2px 0;transform:rotate(45deg) scale(0);
+      transition:transform .5s cubic-bezier(.3,1.6,.5,1);transition-delay:calc(var(--ci,0) * 140ms + var(--i,0) * 160ms + .35s)}
+    #ethics-section.sb-ticks .hc-card.sb-checked li::before{transform:rotate(45deg) scale(1)}
+    body.high-contrast #ethics-section .hc-card::before,body.high-contrast #ethics-section .hc-card::after{display:none}
+    body.high-contrast #ethics-section li::before{border-color:#FACC15}
+
+    /* brand name catches the light */
+    body footer .font-display{background:linear-gradient(90deg,#fff 0%,#5EEAD4 50%,#fff 100%);background-size:200% 100%;
+      -webkit-background-clip:text;background-clip:text;color:transparent;animation:sbBrand 6s ease-in-out infinite alternate}
+    body.high-contrast footer .font-display{background:none;color:#fff;animation:none}
+  }`;
+  var st = document.createElement('style');
+  st.id = 'sb-enhance-css-6';
+  st.textContent = css;
+  document.head.appendChild(st);
+
+  /* ---------- Disclosure cards ---------- */
+  function ethics() {
+    var sec = document.getElementById('ethics-section'); if (!sec) return;
+    if (!reduce) sec.classList.add('sb-ticks');
+    var cards = sec.querySelectorAll('.hc-card');
+    cards.forEach(function (c, ci) {
+      c.style.setProperty('--ci', ci);
+      c.querySelectorAll('li').forEach(function (li, i) { li.style.setProperty('--i', i); });
+    });
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('sb-checked'); io.unobserve(e.target); } });
+    }, { threshold: 0.3 });
+    cards.forEach(function (c) { io.observe(c); });
+  }
+
+  /* ---------- Aquifer band: permeable pavers, infiltrating drops, rising water table ---------- */
+  function aquifer() {
+    var sec = document.getElementById('ethics-section'); if (!sec) return;
+    var band = document.createElement('div');
+    band.className = 'sb-strata';
+    band.innerHTML = '<canvas aria-hidden="true"></canvas><div class="sb-strata-cap"><strong>Gurugram pumps 195% of what it recharges.</strong>' +
+                     '<span>Every pit, paver and swale moves the water table back up.</span></div>';
+    sec.parentNode.insertBefore(band, sec.nextSibling);
+
+    var c = band.querySelector('canvas'), x = c.getContext('2d');
+    var W, H, peb = [], drops = [], bub = [], rip = [], cur = 0.8, on = true, started = false;
+    function hi() { return window.innerWidth < 640 ? 0.6 : 0.5; }
+    function size() {
+      var r = band.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+      W = r.width; H = r.height; c.width = W * d; c.height = H * d; x.setTransform(d, 0, 0, d, 0, 0);
+      peb = [];
+      for (var i = 0; i < Math.round(W / 6); i++) peb.push({ x: Math.random() * W, y: 12 + Math.random() * (H - 12), r: 0.7 + Math.random() * 1.6, a: 0.05 + Math.random() * 0.14 });
+    }
+    function prog() {                       // 0 when the band first peeks in, 1 at the very end of the page
+      var top = band.getBoundingClientRect().top + window.scrollY, docH = document.documentElement.scrollHeight;
+      return Math.max(0, Math.min(1, (window.scrollY + window.innerHeight - top) / Math.max(1, docH - top)));
+    }
+    function surf(i, t) { return cur * H + Math.sin(i * 0.018 + t * 0.0016) * 3 + Math.sin(i * 0.007 - t * 0.001) * 4; }
+
+    function frame(t) {
+      if (!on && started) return;
+      started = true;
+      var animate = !reduce;
+      cur += ((reduce ? hi() + 0.06 : 0.8 - (0.8 - hi()) * prog()) - cur) * (reduce ? 1 : 0.06);
+      var wy = cur * H, i, k;
+      x.clearRect(0, 0, W, H);
+      var g = x.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#17313b'); g.addColorStop(0.4, '#143039'); g.addColorStop(1, '#0B1F2A');
+      x.fillStyle = g; x.fillRect(0, 0, W, H);
+      for (i = 0; i < peb.length; i++) { x.fillStyle = 'rgba(165,190,190,' + peb[i].a + ')'; x.beginPath(); x.arc(peb[i].x, peb[i].y, peb[i].r, 0, 6.283); x.fill(); }
+      x.strokeStyle = 'rgba(94,234,212,.07)'; x.lineWidth = 1;
+      [0.22, 0.38].forEach(function (f, n) {
+        x.beginPath();
+        for (var j = 0; j <= W; j += 8) { var y = H * f + Math.sin(j * 0.012 + n * 2) * 6; if (j) x.lineTo(j, y); else x.moveTo(j, y); }
+        x.stroke();
+      });
+      x.fillStyle = '#d5dedb'; for (i = 0; i < W; i += 26) x.fillRect(i, 0, 23, 9);              // permeable pavers
+      x.fillStyle = 'rgba(13,148,136,.95)'; for (i = 0; i < W; i += 26) x.fillRect(i + 23, 0, 3, 9); // joints water slips through
+
+      if (animate && Math.random() < 0.07 && drops.length < 14) drops.push({ x: Math.floor(Math.random() * Math.ceil(W / 26)) * 26 + 24.5, y: 9, v: 1.4 + Math.random() * 1.4 });
+      x.strokeStyle = 'rgba(94,234,212,.75)'; x.lineWidth = 1.4; x.lineCap = 'round';
+      for (i = drops.length - 1; i >= 0; i--) {
+        var d = drops[i]; d.y += d.v;
+        x.beginPath(); x.moveTo(d.x, d.y - 11); x.lineTo(d.x, d.y); x.stroke();
+        if (d.y >= surf(d.x, t)) { rip.push({ x: d.x, r: 1, a: 0.7 }); drops.splice(i, 1); }
+      }
+
+      x.beginPath(); x.moveTo(0, H);
+      for (i = 0; i <= W; i += 6) x.lineTo(i, surf(i, t));
+      x.lineTo(W, H); x.closePath();
+      var wg = x.createLinearGradient(0, wy - 10, 0, H);
+      wg.addColorStop(0, 'rgba(45,212,191,.55)'); wg.addColorStop(0.5, 'rgba(2,132,199,.42)'); wg.addColorStop(1, 'rgba(11,31,42,.92)');
+      x.fillStyle = wg; x.fill();
+      x.save(); x.clip();
+      for (k = 0; k < 3; k++) {                                                                   // light shafts
+        var sx = ((t * 0.02 + k * W / 3) % (W + 240)) - 120, sg = x.createLinearGradient(sx, 0, sx + 80, 0);
+        sg.addColorStop(0, 'rgba(153,246,228,0)'); sg.addColorStop(0.5, 'rgba(153,246,228,.10)'); sg.addColorStop(1, 'rgba(153,246,228,0)');
+        x.fillStyle = sg; x.beginPath(); x.moveTo(sx, wy - 10); x.lineTo(sx + 80, wy - 10); x.lineTo(sx + 160, H); x.lineTo(sx + 80, H); x.closePath(); x.fill();
+      }
+      x.restore();
+
+      if (animate && Math.random() < 0.06 && bub.length < 24) bub.push({ x: Math.random() * W, y: H + 4, r: 1 + Math.random() * 2.6, v: 0.35 + Math.random() * 0.6, p: Math.random() * 6.28 });
+      for (i = bub.length - 1; i >= 0; i--) {
+        var b = bub[i]; b.y -= b.v; b.x += Math.sin(b.y * 0.05 + b.p) * 0.3;
+        var sy = surf(b.x, t);
+        if (b.y < sy + 4) { rip.push({ x: b.x, r: 1, a: 0.4 }); bub.splice(i, 1); continue; }
+        x.strokeStyle = 'rgba(204,251,241,.55)'; x.lineWidth = 1; x.beginPath(); x.arc(b.x, b.y, b.r, 0, 6.283); x.stroke();
+        x.fillStyle = 'rgba(255,255,255,.5)'; x.beginPath(); x.arc(b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.25, 0, 6.283); x.fill();
+      }
+
+      x.strokeStyle = 'rgba(153,246,228,.8)'; x.lineWidth = 1.6; x.beginPath();                    // surface line
+      for (i = 0; i <= W; i += 6) { if (i) x.lineTo(i, surf(i, t)); else x.moveTo(i, surf(i, t)); }
+      x.stroke();
+      for (i = rip.length - 1; i >= 0; i--) {
+        var r = rip[i]; r.r += 0.8; r.a -= 0.02;
+        if (r.a <= 0) { rip.splice(i, 1); continue; }
+        x.strokeStyle = 'rgba(153,246,228,' + r.a + ')'; x.lineWidth = 1;
+        x.beginPath(); x.ellipse(r.x, surf(r.x, t) + 1, r.r * 2.4, r.r * 0.6, 0, 0, 6.283); x.stroke();
+      }
+      if (animate) requestAnimationFrame(frame);
+    }
+
+    size();
+    window.addEventListener('resize', function () { size(); if (reduce) frame(0); });
+    if (reduce) { frame(0); return; }
+    new IntersectionObserver(function (es) {
+      var vis = es[0].isIntersecting;
+      if (vis && !on) { on = true; requestAnimationFrame(frame); } else if (!vis) on = false;
+    }).observe(band);
+    requestAnimationFrame(frame);
+  }
+
+  function init() { ethics(); aquifer(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
