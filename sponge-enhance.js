@@ -102,6 +102,8 @@
       if (!on) return;
       x.clearRect(0, 0, W, H);
       ground();
+      var P = window.__sbPtr, hr = P ? hero.getBoundingClientRect() : null,
+          px = P ? P.x - hr.left : -999, py = P ? P.y - hr.top : -999;
       if (drops.length < W / 14 && Math.random() < 0.7) {
         drops.push({ x: Math.random() * W, y: -10, v: 5 + Math.random() * 4, l: 8 + Math.random() * 10 });
       }
@@ -109,6 +111,8 @@
       x.beginPath();
       for (var i = drops.length - 1; i >= 0; i--) {
         var d = drops[i]; d.y += d.v;
+        var dx = d.x - px, dy = d.y - py, q = dx * dx + dy * dy;
+        if (q < 12100) { var f = (1 - q / 12100) * 3.6; d.x += dx >= 0 ? f : -f; }   // cursor works like an umbrella
         x.moveTo(d.x, d.y - d.l); x.lineTo(d.x, d.y);
         if (d.y >= G) {
           if (d.x < W * 0.5) fx.push({ k: 'r', x: d.x, r: 1, a: 0.5 });             // splash, water stays on the surface
@@ -396,6 +400,118 @@
   }
 
   function init() { reveal(); handleHint(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+/* ===================== Atmosphere pass 4 ===================== */
+(function () {
+  'use strict';
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  /* Seamless wave: period 600px, both ends meet at the same height and slope */
+  var wave = "<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='60' viewBox='0 0 1200 60' preserveAspectRatio='none'>" +
+             "<path fill='#0B1F2A' d='M0 0V30C150 58 450 2 600 30C750 58 1050 2 1200 30V0Z'/></svg>";
+  var waveUrl = 'url("data:image/svg+xml,' + encodeURIComponent(wave) + '")';
+
+  var css = `
+  /* Living blueprint grid in the hero */
+  @keyframes sbGrid{from{background-position:0 0,0 0,0 0,0 0}to{background-position:0 0,0 0,36px 36px,36px 36px}}
+  #hero.hero-grid-bg{animation:sbGrid 50s linear infinite}
+
+  /* Cursor spotlight */
+  #hero::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:var(--mo,0);transition:opacity .4s;
+    background:radial-gradient(460px circle at var(--mx,70%) var(--my,30%),rgba(94,234,212,.17),transparent 62%)}
+
+  /* Water surface between hero and content */
+  .sb-wave{position:relative;height:60px;margin-top:-1px;overflow:hidden;line-height:0;pointer-events:none}
+  .sb-wave i{position:absolute;left:0;right:0;bottom:0;height:60px;background-image:${waveUrl};background-repeat:repeat-x;
+    background-size:1200px 60px;animation:sbWave var(--t) linear infinite;opacity:var(--o)}
+  @keyframes sbWave{to{background-position-x:-1200px}}
+  .sb-wave i:nth-child(1){--t:30s;--o:.25;transform:translateY(-8px) scaleY(1.1);animation-direction:reverse}
+  .sb-wave i:nth-child(2){--t:20s;--o:.5;transform:translateY(-3px);animation-delay:-7s}
+  .sb-wave i:nth-child(3){--t:13s;--o:1;animation-delay:-3s}
+  body.high-contrast .sb-wave{display:none}
+
+  /* Contours drift with scroll */
+  body #gis-section,body #hydrology-section{background-position:0 calc(var(--sy,0) * -.12px)}
+
+  /* Tilt and glare on cards */
+  .sb-tilt{position:relative;will-change:transform}
+  .sb-tilt::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;
+    background:radial-gradient(240px circle at var(--gx,50%) var(--gy,0%),rgba(255,255,255,.5),transparent 62%);mix-blend-mode:soft-light}
+  .sb-tilt-light::after{background:radial-gradient(280px circle at var(--gx,50%) var(--gy,0%),rgba(13,148,136,.14),transparent 62%);mix-blend-mode:normal}
+  .sb-tilt:hover::after{opacity:1}
+
+  /* Water ripple on button and link clicks */
+  .sb-ripple{position:fixed;z-index:70;pointer-events:none;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;
+    border:2px solid rgba(13,148,136,.8);animation:sbRipple .8s ease-out forwards}
+  .sb-ripple.b{animation-delay:.12s;border-color:rgba(2,132,199,.7);opacity:0}
+  @keyframes sbRipple{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(7);border-width:1px}}
+  body.high-contrast .sb-ripple{display:none}`;
+  var st = document.createElement('style');
+  st.id = 'sb-enhance-css-4';
+  st.textContent = css;
+  document.head.appendChild(st);
+
+  function waves() {
+    var hero = document.getElementById('hero'); if (!hero) return;
+    var w = document.createElement('div');
+    w.className = 'sb-wave'; w.setAttribute('aria-hidden', 'true');
+    w.innerHTML = '<i></i><i></i><i></i>';
+    hero.parentNode.insertBefore(w, hero.nextSibling);
+  }
+
+  function scrollVar() {
+    var t = false, root = document.documentElement;
+    window.addEventListener('scroll', function () {
+      if (t) return; t = true;
+      requestAnimationFrame(function () { root.style.setProperty('--sy', window.scrollY); t = false; });
+    }, { passive: true });
+  }
+
+  function heroPointer() {
+    var hero = document.getElementById('hero'); if (!hero || !fine) return;
+    hero.addEventListener('pointermove', function (e) {
+      var r = hero.getBoundingClientRect();
+      hero.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      hero.style.setProperty('--my', (e.clientY - r.top) + 'px');
+      hero.style.setProperty('--mo', 1);
+      window.__sbPtr = { x: e.clientX, y: e.clientY };
+    });
+    hero.addEventListener('pointerleave', function () { hero.style.setProperty('--mo', 0); window.__sbPtr = null; });
+  }
+
+  function tilt() {
+    if (!fine) return;
+    var groups = [['#paradox article.hc-card', true], ['#hero .grid>div', false]];
+    groups.forEach(function (g) {
+      document.querySelectorAll(g[0]).forEach(function (el) {
+        el.classList.add('sb-tilt'); if (g[1]) el.classList.add('sb-tilt-light');
+        el.addEventListener('pointermove', function (e) {
+          var r = el.getBoundingClientRect(), px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+          el.style.transform = 'perspective(900px) rotateX(' + ((0.5 - py) * 8) + 'deg) rotateY(' + ((px - 0.5) * 10) + 'deg) translateY(-4px)';
+          el.style.setProperty('--gx', (px * 100) + '%'); el.style.setProperty('--gy', (py * 100) + '%');
+        });
+        el.addEventListener('pointerleave', function () { el.style.transform = ''; });
+      });
+    });
+  }
+
+  function ripples() {
+    document.addEventListener('pointerdown', function (e) {
+      if (!e.target.closest || !e.target.closest('button,a[href]')) return;
+      ['', 'b'].forEach(function (c) {
+        var r = document.createElement('span');
+        r.className = 'sb-ripple ' + c; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px';
+        document.body.appendChild(r);
+        setTimeout(function () { r.remove(); }, 1100);
+      });
+    }, { passive: true });
+  }
+
+  function init() { waves(); scrollVar(); heroPointer(); tilt(); ripples(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
